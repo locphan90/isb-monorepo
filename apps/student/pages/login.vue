@@ -6,7 +6,7 @@
       </div>
 
       <p class="login-hint">
-        Sign in with the Google account registered with ISB to update your personal details.
+        Sign in with Google using stage-1 student email
       </p>
 
       <!-- Điều hướng cả trang (không dùng NuxtLink) vì OAuth chạy ở server -->
