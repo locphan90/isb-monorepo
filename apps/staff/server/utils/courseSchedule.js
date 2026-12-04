@@ -1,5 +1,6 @@
 // server/utils/courseSchedule.js
 // Kiểm tra và làm sạch dữ liệu lưu lịch học. Mọi thứ client gửi lên đều bị kiểm tra lại ở đây.
+import { STATUS } from '#core/data/schemas/recordStatus'
 import {
   SCHEDULE_ROOM_MAX, SCHEDULE_NOTE_MAX, SCHEDULE_MAX_CHANGES_PER_SAVE,
 } from '~/data/schemas/courseScheduleSchema'
@@ -124,7 +125,7 @@ export const loadActiveLecturers = async (event) => {
   const { data, error } = await useSupabaseAdmin(event)
     .from('tbl_lecturer')
     .select('email, full_name')
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
   if (error) {
     console.error('[course-schedule] lecturer query failed:', error.message)
     throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
@@ -138,7 +139,7 @@ export const loadActiveCourse = async (event, courseId) => {
     .from('tbl_course')
     .select('id, course_name, subject, start_date, end_date, obj_lecturer')
     .eq('id', courseId)
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
     .limit(1)
   if (error) {
     console.error('[course-schedule] course query failed:', error.message)

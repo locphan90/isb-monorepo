@@ -43,6 +43,12 @@ export const studentSelfRepository = {
     return await $fetch('/api/student/enrollment/schedule', { query: { courseId } })
   },
 
+  // ── Điểm ──────────────────────────────────────────────────────────────────
+  // { student: { mssv, fullName }, grades: [{ id, courseName, subject, a1, a2, a3, a4, total, grade }] } của chính sinh viên đăng nhập
+  async getGrades() {
+    return await $fetch('/api/student/grades')
+  },
+
   // ── Lịch học ──────────────────────────────────────────────────────────────
   // { from, to, sessions } trong khoảng [from, from + days - 1]
   async getSchedule({ from, days }) {

@@ -1,6 +1,7 @@
 // server/routes/auth/google.js
 // Đăng nhập staff bằng Google. Chỉ email đang có trong tbl_misc (cat = 'USERS') và còn hoạt động mới được vào.
 // Tra cứu bằng service role (useSupabaseAdmin: thiếu khóa thì báo lỗi, KHÔNG fallback sang anon key như trước).
+import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 export default defineOAuthGoogleEventHandler({
   config: {
     scope: ['email', 'profile'],
@@ -21,7 +22,7 @@ export default defineOAuthGoogleEventHandler({
         .from('tbl_misc')
         .select('val')
         .eq('cat', 'USERS')
-        .or('i_status.is.null,i_status.eq.0') // user đã bị khóa / retire không đăng nhập được
+        .or(ACTIVE_OR_NULL_FILTER) // user đã bị khóa / retire không đăng nhập được
         .ilike('val', escapeLike(cleanEmail)) // escape _ và % để email không thành mẫu khớp rộng
         .maybeSingle()
 

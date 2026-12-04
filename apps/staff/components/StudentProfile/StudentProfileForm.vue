@@ -40,6 +40,14 @@
             :value="getStudentFieldValue(modelValue, g, f)"
             @input="update(g, f, $event.target.value === '' ? null : Number($event.target.value))"
           />
+          <input
+            v-else-if="f.type === 'number'"
+            type="number"
+            min="0"
+            step="0.5"
+            :value="getStudentFieldValue(modelValue, g, f)"
+            @input="update(g, f, $event.target.value === '' ? null : Number($event.target.value))"
+          />
           <label v-else-if="f.type === 'boolean'" class="checkbox-field">
             <input
               type="checkbox"

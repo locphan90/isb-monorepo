@@ -15,12 +15,15 @@ export const studentProfileSchema = {
       fields: [
         { key: 'FullName', jsonKey: 'FullName', label: 'Full Name', type: 'text' },
         { key: 'Klass', jsonKey: 'Klass', label: 'Class', type: 'text' },
+        // Mã application cũ, lưu lại khi hồ sơ được chuyển thành sinh viên chính thức (nút Convert to Student)
+        { key: 'ApplicationID', jsonKey: 'ApplicationID', label: 'Application ID', type: 'text' },
         { key: 'PRG', jsonKey: 'PRG', label: 'Program', type: 'text' },
         { key: 'MOET', jsonKey: 'MOET', label: 'MOET', type: 'text' },
         { key: 'Major', jsonKey: 'Major', label: 'Major', type: 'text' },
         { key: 'Gender', jsonKey: 'Gender', label: 'Gender', type: 'text' },
         { key: 'DOB', jsonKey: 'DOB', label: 'Date of Birth', type: 'date' },
         { key: 'IDNo', jsonKey: 'IDNo', label: 'CCCD/CMND', type: 'text' },
+        { key: 'DOI', jsonKey: 'DOI', label: 'ID Issue Date', type: 'date' },
         { key: 'PhoneNo', jsonKey: 'PhoneNo', label: 'Phone Number', type: 'text' },
         { key: 'Personalmail', jsonKey: 'Personalmail', label: 'Personal Email', type: 'text' },
         { key: 'SchoolMail', jsonKey: 'SchoolMail', label: 'School Email', type: 'text' },
@@ -31,6 +34,7 @@ export const studentProfileSchema = {
         { key: 'Position', jsonKey: 'Position', label: 'Position', type: 'text' },
         { key: 'Expertise', jsonKey: 'Expertise', label: 'Expertise', type: 'text' },
         { key: 'EntryDate', jsonKey: 'EntryDate', label: 'Entry Date', type: 'date' },
+        { key: 'EntryQ', jsonKey: 'EntryQ', label: 'Entry Quarter', type: 'text' }, // dạng 2026Q4
         { key: 'GradDate', jsonKey: 'GradDate', label: 'Graduation Date', type: 'date' },
         { key: 'GradFrom', jsonKey: 'GradFrom', label: 'Graduated From', type: 'text' },
         { key: 'GradYear', jsonKey: 'GradYear', label: 'Graduation Year', type: 'text' },
@@ -38,6 +42,9 @@ export const studentProfileSchema = {
         { key: 'BankName', jsonKey: 'BankName', label: 'Bank', type: 'text' },
         { key: 'BankAcct', jsonKey: 'BankAcct', label: 'Account Number', type: 'text' },
         { key: 'Fee', jsonKey: 'Fee', label: 'Tuition Fee', type: 'currency' },
+        { key: 'AdhocDiscount', jsonKey: 'AdhocDiscount', label: 'Adhoc Discount', type: 'currency' },
+        { key: 'AmountToAccept', jsonKey: 'AmountToAccept', label: 'Amount to Accept', type: 'currency' },
+        { key: 'AdhocSchedule', jsonKey: 'AdhocSchedule', label: 'Adhoc Schedule', type: 'boolean' },
         { key: 'PIC', jsonKey: 'PIC', label: 'Person in Charge', type: 'text' },
         { key: 'Branch', jsonKey: 'Branch', label: 'Branch', type: 'text' },
         { key: 'EmergencyCtc', jsonKey: 'EmergencyCtc', label: 'Emergency Contact', type: 'text' },
@@ -51,7 +58,13 @@ export const studentProfileSchema = {
       fields: [
         { key: 'EnglishTest', jsonKey: 'EnglishTest', label: 'Certificate Type', type: 'text' },
         { key: 'EnglishLevel', jsonKey: 'EnglishLevel', label: 'Score/Level', type: 'text' },
+        // SubBand: chuỗi cũ (dữ liệu chuyển từ hệ thống cũ, vd "6.0/6.5/6.0/6.0"). Form Add / Edit Application ghi 4 ô số riêng
+        // bên dưới để truy vấn được từng điểm: (obj_json -> 'objEng' ->> 'SubBandL')::numeric
         { key: 'SubBand', jsonKey: 'SubBand', label: 'Score Detail (L/R/W/S)', type: 'text' },
+        { key: 'SubBandL', jsonKey: 'SubBandL', label: 'Listening', type: 'number' },
+        { key: 'SubBandR', jsonKey: 'SubBandR', label: 'Reading', type: 'number' },
+        { key: 'SubBandW', jsonKey: 'SubBandW', label: 'Writing', type: 'number' },
+        { key: 'SubBandS', jsonKey: 'SubBandS', label: 'Speaking', type: 'number' },
         { key: 'EngTestDate', jsonKey: 'EngTestDate', label: 'Test Date', type: 'date' },
         { key: 'TRFNo', jsonKey: 'TRFNo', label: 'TRF Number', type: 'text' },
         { key: 'SubmissionDate', jsonKey: 'SubmissionDate', label: 'Submission Date', type: 'date' },
@@ -84,6 +97,7 @@ export const studentProfileSchema = {
         { key: 'PoE', jsonKey: 'PoE', label: 'Principles of Economics', type: 'boolean' },
         { key: 'PoF', jsonKey: 'PoF', label: 'Principles of Finance', type: 'boolean' },
         { key: 'PoM', jsonKey: 'PoM', label: 'Principles of Management', type: 'boolean' },
+        { key: 'PoMA', jsonKey: 'PoMA', label: 'PoMA', type: 'boolean' },
       ],
     },
     {
@@ -108,6 +122,8 @@ export const studentProfileSchema = {
         { key: 'UehAlumni', jsonKey: 'UEH Alumni', label: 'UEH Alumni', type: 'boolean' },
         { key: 'ExcellentGraduate', jsonKey: 'Excellent Graduate', label: 'Excellent Graduate', type: 'boolean' },
         { key: 'EnglishScholarship', jsonKey: 'English Scholarship', label: 'English Scholarship', type: 'boolean' },
+        { key: 'GoldPartner', jsonKey: 'Gold Partner', label: 'Gold Partner', type: 'boolean' },
+        { key: 'PlatinumPartner', jsonKey: 'Platinum Partner', label: 'Platinum Partner', type: 'boolean' },
       ],
     },
   ],

@@ -1,7 +1,9 @@
 // Quy tắc tạo khóa học (hàm thuần: không đụng Vue / Supabase). Dùng cả ở trình duyệt (xem trước, kiểm tra)
 // lẫn server (kiểm tra lại, dựng tên) nên import tương đối PHẢI có đuôi .js.
 import { isQuarter } from './subjectTransformer.js'
-import { COURSE_LECTURER_ROLES } from '../schemas/courseSchema.js'
+import {
+  COURSE_LECTURER_ROLES, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS
+} from '../schemas/courseSchema.js'
 import { PROGRAMS_BY_DOMAIN } from '../schemas/subjectSchema.js'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -130,6 +132,24 @@ const checkPic = (v) => {
   return pic && !pic.includes('@') ? 'Invalid PIC.' : ''
 }
 
+// 'YYYY-MM-DD' có phải ngày có thật không (loại '2026-02-31')
+const isRealDate = (v) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
+
+// Một dòng chi phí khác: loại và đơn vị phải thuộc danh sách, đơn giá và số lượng là số từ 0 trở lên
+const checkOtherCost = (c) => {
+  if (!COURSE_COST_TYPES.includes(c?.type)) return 'Invalid cost type.'
+  if (!COURSE_COST_UNITS.includes(c?.unit)) return 'Invalid cost unit.'
+  for (const k of ['unit_price', 'qty']) {
+    const v = Number(c[k])
+    if (!Number.isFinite(v) || v < 0 || v > MAX_NUMBER) return 'Other cost unit price and quantity must be 0 or more.'
+  }
+  return ''
+}
+
 const checkLecturers = (list) => {
   const lecturers = list ?? []
   if (!Array.isArray(lecturers) || lecturers.length > MAX_LECTURERS) return 'Invalid lecturer list.'
@@ -140,15 +160,42 @@ const checkLecturers = (list) => {
       const v = Number(l[k])
       if (!Number.isFinite(v) || v < 0 || v > MAX_NUMBER) return 'Lecturer hourly rate, hours and sessions must be 0 or more.'
     }
+    // Ngày dạy: để trống cả hai = lấy ngày đầu / cuối của khóa (server điền); có thì phải đủ hai ngày hợp lệ và kết thúc không trước bắt đầu
+    const start = str(l.start_date)
+    const end = str(l.end_date)
+    if (start || end) {
+      if (!isRealDate(start) || !isRealDate(end)) return 'Please enter a valid start date and end date for every lecturer.'
+      if (end < start) return 'A lecturer end date cannot be before the start date.'
+    }
+    const costs = l.other_costs ?? []
+    if (!Array.isArray(costs) || costs.length > COURSE_MAX_OTHER_COSTS) return 'Invalid other costs.'
+    for (const c of costs) {
+      const err = checkOtherCost(c)
+      if (err) return err
+    }
+  }
+  return ''
+}
+
+// Các Rate chọn cho khóa: mảng id (số nguyên dương, không trùng, tối đa MAX_RATES); rỗng là hợp lệ (khóa không có Rate)
+const MAX_RATES = 10
+const checkRateIds = (ids) => {
+  const list = ids ?? []
+  if (!Array.isArray(list) || list.length > MAX_RATES) return 'Invalid rate selection.'
+  const seen = new Set()
+  for (const id of list) {
+    const n = Number(id)
+    if (!Number.isSafeInteger(n) || n <= 0 || seen.has(n)) return 'Invalid rate selection.'
+    seen.add(n)
   }
   return ''
 }
 
 // Kiểm tra dữ liệu tạo khóa (client và server dùng chung), trả về chuỗi lỗi (rỗng nếu hợp lệ).
-// input: { domain, subjCode, prg, program, className, quarter, coef, pic, lecturers: [{ email, name, role, cost_up, cost_qty, noofsection }] }
+// input: { domain, subjCode, prg, program, className, quarter, coef, pic, rateIds, lecturers: [{ email, name, role, cost_up, cost_qty, noofsection, start_date, end_date, other_costs }] }
 //   prg     = cột prg của môn học (dùng để tìm đúng dòng môn trong tbl_subject)
 //   program = program dùng đặt tên lớp (domain đặt tên theo program); className = lớp nhập tay (domain nhập tay)
-// Rate KHÔNG có trong dữ liệu gửi lên: DB tự tra theo loại môn và quý.
+// rateIds: id các Rate được chọn; server tra lại danh sách Rate hợp lệ (loại môn + quý) và chụp giá trị, client không gửi số tiền.
 export const validateCoursePayload = (p) => {
   if (!str(p.subjCode) || !str(p.prg)) return 'Please select a subject.'
   if (!isQuarter(str(p.quarter))) return 'Please select a quarter.'
@@ -162,20 +209,50 @@ export const validateCoursePayload = (p) => {
   } else if (!cleanClassName(p.className)) {
     return 'Please enter the class.'
   }
-  return checkCoef(p.coef) || checkPic(p.pic) || checkLecturers(p.lecturers)
+  return checkCoef(p.coef) || checkPic(p.pic) || checkRateIds(p.rateIds) || checkLecturers(p.lecturers)
 }
 
 // Kiểm tra dữ liệu SỬA khóa: chỉ hệ số, PIC và giảng viên được sửa (tên, môn, quý, Rate không đổi)
 export const validateCourseUpdate = (p) => checkCoef(p.coef) || checkPic(p.pic) || checkLecturers(p.lecturers)
 
-// Kết quả tra Rate -> câu giải thích dưới ô Rate. info: null (chưa chọn đủ) | { loading } | { error } | { subjectType, rate }
+// Rate hợp lệ của một môn tại một quý, lấy từ danh sách Rate của domain (list_rates: [{ id, objJson }]).
+// Hợp lệ = đúng loại môn và quý nằm trong [ValidFrom, ValidThru] (quý cuối tính là còn hiệu lực, ValidThru trống = chưa kết thúc).
+// Các giai đoạn được phép trùng nhau nên có thể trả về nhiều Rate; sắp ValidFrom mới nhất trước, rồi Rate cao trước.
+export const matchingRates = (rows, subjectType, quarter) => {
+  const type = str(subjectType)
+  const q = str(quarter)
+  if (!type || !isQuarter(q)) return []
+  return (Array.isArray(rows) ? rows : [])
+    .filter((r) => {
+      const o = r?.objJson || {}
+      const thru = str(o.ValidThru)
+      return o.SubjectType === type && str(o.ValidFrom) <= q && (!thru || q <= thru) && Number.isFinite(Number(o.Rate)) && Number(r.id) > 0
+    })
+    .map((r) => ({
+      id: Number(r.id),
+      subjectType: type,
+      rate: Number(r.objJson.Rate),
+      validFrom: str(r.objJson.ValidFrom),
+      validThru: str(r.objJson.ValidThru)
+    }))
+    .sort((a, b) => b.validFrom.localeCompare(a.validFrom) || b.rate - a.rate || a.id - b.id)
+}
+
+// Kết quả tra Rate -> câu giải thích dưới ô Rate.
+// info: null (chưa chọn đủ) | { loading } | { error } | { subjectType, rates: [...] }
 export const rateHint = (info, quarter) => {
   if (!info) return { text: 'Select a subject and a quarter.', warn: false }
   if (info.loading) return { text: 'Loading…', warn: false }
-  if (info.error) return { text: 'Could not load the rate.', warn: true }
+  if (info.error) return { text: 'Could not load the rates.', warn: true }
   if (!info.subjectType) return { text: 'This subject has no type. Please set it in Subjects first.', warn: true }
-  if (info.rate === null || info.rate === undefined) {
+  const n = info.rates?.length || 0
+  if (!n) {
     return { text: `No ${info.subjectType} rate valid in ${quarter}. Add it in Rates, otherwise the course is created without a rate.`, warn: true }
   }
-  return { text: `${info.subjectType} rate valid in ${quarter}`, warn: false }
+  return {
+    text: n === 1
+      ? `1 ${info.subjectType} rate valid in ${quarter}`
+      : `${n} ${info.subjectType} rates valid in ${quarter}. Select the ones to use; the first one selected is the default rate of the lecturers.`,
+    warn: false
+  }
 }

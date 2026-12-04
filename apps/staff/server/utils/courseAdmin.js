@@ -1,5 +1,5 @@
 // Tiện ích cho danh sách / sửa khóa ở Create Course.
-export const COURSE_LIST_COLUMNS = 'id, course_name, subject, coef, rate, pic, start_date, end_date, obj_lecturer'
+export const COURSE_LIST_COLUMNS = 'id, course_name, subject, coef, rate, obj_rate, pic, start_date, end_date, obj_lecturer'
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
@@ -14,6 +14,26 @@ export const courseLecturersOf = (row) =>
       cost_up: num(l.cost_up),
       cost_qty: num(l.cost_qty),
       noofsection: num(l.noofsection),
+      start_date: String(l.start_date || '').slice(0, 10),
+      end_date: String(l.end_date || '').slice(0, 10),
+      other_costs: (Array.isArray(l.other_costs) ? l.other_costs : []).map((c) => ({
+        type: c?.type || '',
+        unit: c?.unit || '',
+        unit_price: num(c?.unit_price),
+        qty: num(c?.qty),
+      })),
+    }))
+
+// obj_rate là mảng Rate đã chọn lúc tạo khóa (bản chụp); khóa cũ / khóa tạo ngoài form có thể là null hoặc {} nên coi như rỗng
+export const courseRatesOf = (row) =>
+  (Array.isArray(row.obj_rate) ? row.obj_rate : [])
+    .filter((r) => Number.isFinite(Number(r?.rate)))
+    .map((r) => ({
+      id: Number(r.id) || 0,
+      subjectType: r.subjectType || '',
+      rate: Number(r.rate),
+      validFrom: r.validFrom || '',
+      validThru: r.validThru || '',
     }))
 
 // Dòng tbl_course -> dữ liệu trả cho trình duyệt; status: ended / upcoming / running theo ngày hôm nay (giờ Việt Nam)
@@ -26,6 +46,7 @@ export const toCourseRow = (row, today) => {
     subject: row.subject || '',
     coef: row.coef == null ? null : Number(row.coef),
     rate: row.rate == null ? null : Number(row.rate),
+    rates: courseRatesOf(row),
     pic: row.pic || '',
     startDate,
     endDate,

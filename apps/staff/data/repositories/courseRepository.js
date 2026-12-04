@@ -15,9 +15,10 @@ export async function fetchCourseNamesByPrefix(prefix) {
   return res?.names || []
 }
 
-// Rate hiệu lực cho (môn, quý): tra theo loại môn của môn học. => { subjectType, rate } (rate null nếu chưa có)
-export async function fetchCourseRate({ domain, prg, subjCode, quarter }) {
-  return await $fetch('/api/course/rate', { query: { domain, prg, subjCode, quarter } })
+// Các Rate hợp lệ cho (môn, quý): tra theo loại môn của môn học; có thể nhiều Rate (giai đoạn được phép trùng nhau).
+// => { subjectType, rates: [{ id, subjectType, rate, validFrom, validThru }] } (rates rỗng nếu chưa có Rate)
+export async function fetchCourseRates({ domain, prg, subjCode, quarter }) {
+  return await $fetch('/api/course/rates', { query: { domain, prg, subjCode, quarter } })
 }
 
 // Danh sách email PIC của domain (tbl_misc cat = 'PIC'), qua server vì có kiểm tra quyền menu. => string[] (rỗng nếu domain chưa khai PIC)
@@ -36,7 +37,7 @@ export async function updateCourseViaApi(payload) {
   return await $fetch('/api/course/update', { method: 'POST', body: payload })
 }
 
-// Tạo khóa qua server (kiểm tra quyền menu, domain, môn học; DB cấp số thứ tự và tra Rate). => { course: { id, courseName, rate } }
+// Tạo khóa qua server (kiểm tra quyền menu, domain, môn học; DB cấp số thứ tự và tra Rate). => { course: { id, courseName, rate, rates, pic, picSaved, detailsSaved } }
 export async function createCourseViaApi(payload) {
   return await $fetch('/api/course/create', { method: 'POST', body: payload })
 }

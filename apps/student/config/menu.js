@@ -4,4 +4,5 @@ export const menuItems = [
   { key: 'schedule', label: 'Schedule', icon: 'mdiCalendarMonth', path: '/schedule' },
   { key: 'request', label: 'Request', icon: 'mdiFileDocumentEditOutline', path: '/request' },
   { key: 'enrollment', label: 'Enrollment', icon: 'mdiSchoolOutline', path: '/enrollment' },
+  // { key: 'grades', label: 'Grades', icon: 'mdiClipboardListOutline', path: '/grades' },
 ]

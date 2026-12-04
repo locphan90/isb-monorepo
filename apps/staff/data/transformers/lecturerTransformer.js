@@ -69,7 +69,13 @@ const ERROR_MESSAGES = {
   LECTURER_NOT_FOUND: 'This lecturer no longer exists. Reload the page and try again.',
   INVALID_BODY: 'The data is not valid. Please check the form.',
   INVALID_VALUE: 'One of the values is not valid. Please check the form.',
-  DB_ERROR: 'The server could not process the request. Please try again.'
+  DB_ERROR: 'The server could not process the request. Please try again.',
+  FILE_REQUIRED: 'Please choose a file to import.',
+  FILE_TYPE_INVALID: 'Only .xlsx or .csv files can be imported.',
+  FILE_TOO_LARGE: 'The file is too large (max 5 MB).',
+  FILE_UNREADABLE: 'The file could not be read. Please check that it is a valid .xlsx or .csv file.',
+  FILE_HEADER_INVALID: 'The first row must contain the MBA_Lecturer column names (at least Lecturer and objLecturer).',
+  FILE_TOO_MANY_ROWS: 'The file has too many rows (max 500). Please split it.'
 }
 
 export const lecturerErrorMessage = (e) => {

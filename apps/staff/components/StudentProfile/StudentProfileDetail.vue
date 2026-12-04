@@ -2,8 +2,8 @@
   components/StudentProfile/StudentProfileDetail.vue
 
   Trang chi tiết 1 SV, DÙNG CHUNG cho mọi phòng ban — các nhóm dữ liệu
-  hiện ra tự đổi theo quyền (`fields`) của user đăng nhập, toolbar action
-  ở đầu trang cũng tự đổi theo quyền (`buttons`) — chỉ khác `menu-key`
+  hiện ra tự đổi theo cấu hình của MENU (System > Student Data Display, áp dụng cả SYS / SYSADMIN), toolbar action
+  ở đầu trang tự đổi theo bộ action của menu và quyền nút (`buttons`) của user — chỉ khác `menu-key`
   truyền vào từ trang gọi nó.
 
   Dùng:
@@ -19,10 +19,11 @@
         <div>
           <h2>{{ student.obj_json?.objProfile?.FullName }}</h2>
           <span class="mssv-badge">{{ student.mssv }}</span>
+          <span v-if="isApplicationStatus(student.i_status)" class="mssv-badge status-badge">{{ statusLabel(student.i_status) }}</span>
         </div>
         <div class="header-actions">
           <PermBtn
-            v-for="a in studentActions"
+            v-for="a in menuActions"
             :key="a.key"
             :menu-key="menuKey"
             :btn-key="a.key"
@@ -64,6 +65,7 @@
         :student="student"
         @saved="reloadStudent"
         @deleted="onDeleted"
+        @converted="onDeleted"
       />
     </template>
 
@@ -74,7 +76,8 @@
 <script setup>
 import { studentProfileSchema } from '#core/data/schemas/studentProfileSchema.js'
 import { getStudentFieldValue } from '~/data/transformers/studentFields.js'
-import { studentActions } from '~/data/schemas/studentActions.js'
+import { getStudentActionsFor } from '~/data/schemas/studentActions.js'
+import { isApplicationStatus, statusLabel } from '~/data/schemas/studentStatus.js'
 
 const props = defineProps({
   menuKey: { type: String, required: true },
@@ -82,6 +85,9 @@ const props = defineProps({
   // Không truyền thì sau khi xoá vẫn ở lại trang này (dữ liệu tải lại bình thường).
   listRoute: { type: String, default: '' },
 })
+
+// Bộ action riêng của menu này (khai ở data/schemas/studentActions.js)
+const menuActions = computed(() => getStudentActionsFor(props.menuKey, student.value?.i_status))
 
 const route = useRoute()
 const { canField } = usePermission()
@@ -128,7 +134,13 @@ onMounted(async () => {
 })
 
 const actionModal = reactive({ open: false, type: null })
+const { run: runApplicationAction } = useApplicationActions({ onChanged: () => reloadStudent() })
+
 function openAction(a) {
+  if (a.run) {
+    runApplicationAction(a, student.value)
+    return
+  }
   actionModal.type = a.modal
   actionModal.open = true
 }
@@ -143,7 +155,7 @@ function onDeleted() {
 </script>
 
 <style scoped>
-.student-detail { max-width: 900px; }
+.student-detail { max-width: none; width: 100%; }
 
 .loading, .empty { color: #94a3b8; }
 
@@ -164,6 +176,7 @@ function onDeleted() {
   padding: 2px 8px;
   border-radius: 6px;
 }
+.status-badge { margin-left: 6px; background: #ecfdf5; color: #047857; }
 .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .detail-section { margin-bottom: 22px; }

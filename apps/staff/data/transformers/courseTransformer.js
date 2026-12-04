@@ -2,6 +2,7 @@
 // Quy tắc đặt tên, quý và kiểm tra dữ liệu nằm ở courseRules.js (dùng chung với server)
 import { emptyCourseLecturer } from '../schemas/courseSchema.js'
 import { validateCoursePayload, validateCourseUpdate, isValidProgram, resolveProgram } from './courseRules.js'
+import { formatAmount } from './subjectTransformer.js'
 
 // Dòng tbl_subject -> item cho ô chọn môn học.
 // value = mã môn (Course Schedule dùng để khớp khóa theo '<mã môn>_Q'); key = '<prg>|<mã môn>' vì cùng mã có thể ở nhiều dòng
@@ -23,29 +24,55 @@ export const toSubjectOptions = (rows = [], domain = '') =>
 
 const num = (v) => Number(v) || 0
 
+const toOtherCostJson = (c) => ({
+  type: c.type,
+  unit: c.unit,
+  unit_price: num(c.unit_price),
+  qty: num(c.qty)
+})
+
 const toCourseLecturerJson = (l) => ({
   email: l.lecturer.email,
   name: l.lecturer.name,
   role: l.role,
   cost_up: num(l.cost_up),
   cost_qty: num(l.cost_qty),
-  noofsection: num(l.noofsection)
+  noofsection: num(l.noofsection),
+  start_date: String(l.start_date || '').trim(),
+  end_date: String(l.end_date || '').trim(),
+  other_costs: (l.other_costs || []).map(toOtherCostJson)
 })
 
-// Khóa trong danh sách (API /api/course/list) -> dữ liệu form sửa. Luôn có ít nhất một dòng giảng viên để nhập
-export const courseToEditForm = (c) => ({
-  coef: c.coef ?? 1,
-  pic: c.pic || '',
-  lecturers: (c.lecturers || []).length
-    ? c.lecturers.map(l => ({
-        lecturer: { email: l.email, name: l.name || l.email },
-        role: l.role || 'Lecturer',
-        cost_up: num(l.cost_up),
-        cost_qty: num(l.cost_qty),
-        noofsection: num(l.noofsection)
-      }))
-    : [emptyCourseLecturer()]
-})
+// Rate của khóa để hiện ở danh sách / hộp thoại: nhiều Rate nối bằng ' / '; khóa cũ (chưa có danh sách) dùng cột rate; '' nếu chưa có
+export const courseRatesText = (c) => {
+  if (c?.rates?.length) return c.rates.map((r) => formatAmount(r.rate)).join(' / ')
+  return c?.rate == null ? '' : formatAmount(c.rate)
+}
+
+// Rate mặc định của giảng viên trong khóa đã có: Rate chọn đầu tiên, không có thì cột rate cũ
+export const courseDefaultRate = (c) => c?.rates?.[0]?.rate ?? c?.rate ?? 0
+
+// Khóa trong danh sách (API /api/course/list) -> dữ liệu form sửa. Luôn có ít nhất một dòng giảng viên để nhập.
+// Giảng viên cũ chưa có ngày dạy thì lấy ngày đầu / cuối của khóa
+export const courseToEditForm = (c) => {
+  const defaults = { cost_up: courseDefaultRate(c), start_date: c.startDate || '', end_date: c.endDate || '' }
+  return {
+    coef: c.coef ?? 1,
+    pic: c.pic || '',
+    lecturers: (c.lecturers || []).length
+      ? c.lecturers.map(l => ({
+          lecturer: { email: l.email, name: l.name || l.email },
+          role: l.role || 'Lecturer',
+          cost_up: num(l.cost_up),
+          cost_qty: num(l.cost_qty),
+          noofsection: num(l.noofsection),
+          start_date: l.start_date || defaults.start_date,
+          end_date: l.end_date || defaults.end_date,
+          other_costs: (l.other_costs || []).map(o => ({ ...o }))
+        }))
+      : [emptyCourseLecturer(defaults)]
+  }
+}
 
 // Form sửa -> dữ liệu gửi lên /api/course/update (bỏ các dòng chưa chọn giảng viên). Domain do server xác nhận lại.
 export const toUpdateCoursePayload = (id, f, domain) => ({
@@ -59,6 +86,7 @@ export const toUpdateCoursePayload = (id, f, domain) => ({
 export const validateCourseEditForm = (payload) => validateCourseUpdate(payload)
 
 // Form + môn đã chọn -> dữ liệu gửi lên API (bỏ các dòng chưa chọn giảng viên). Domain do server xác nhận lại.
+// rateIds: id các Rate đã chọn (server tra lại số tiền, client không gửi)
 // prg = cột prg của môn (để server tìm đúng môn); program = program dùng đặt tên lớp (prg của môn nếu hợp lệ, không thì program đã chọn)
 export const toCreateCoursePayload = (f, subject, domain) => ({
   domain,
@@ -69,6 +97,7 @@ export const toCreateCoursePayload = (f, subject, domain) => ({
   quarter: f.quarter,
   coef: Number(f.coef),
   pic: String(f.pic || '').trim(),
+  rateIds: (f.rate_ids || []).map(Number),
   lecturers: f.lecturers.filter(l => l.lecturer?.email).map(toCourseLecturerJson)
 })
 

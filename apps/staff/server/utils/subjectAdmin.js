@@ -1,6 +1,7 @@
 // Tiện ích cho API môn học. Domain lấy từ tbl_misc (USERS.obj_json.Domain), không tin domain client gửi lên.
 // Một user có thể có nhiều domain (chuỗi cách nhau bởi dấu phẩy) và chuyển qua lại trên giao diện,
 // nên client chỉ ĐỀ NGHỊ domain đang chọn; server chỉ nhận nếu nó nằm trong danh sách domain của user.
+import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 import { escapeLike } from './authGuards'
 
 export const resolveSubjectDomain = async (event, email, requested) => {
@@ -8,7 +9,7 @@ export const resolveSubjectDomain = async (event, email, requested) => {
     .from('tbl_misc')
     .select('user_role:obj_json')
     .eq('cat', 'USERS')
-    .or('i_status.is.null,i_status.eq.0')
+    .or(ACTIVE_OR_NULL_FILTER)
     .ilike('val', escapeLike(email))
     .maybeSingle()
 

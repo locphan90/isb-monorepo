@@ -3,6 +3,7 @@
 // Mặc định chỉ khóa chưa kết thúc (end_date >= hôm nay theo giờ Việt Nam); includePast=1 thêm cả khóa đã kết thúc.
 // Quyền: menu Create Course. Domain do server xác nhận theo user; tbl_course không có cột domain nên khóa thuộc domain
 // được suy ra từ môn học (tên khóa bắt đầu bằng '<mã môn>_Q', mã môn thuộc tbl_subject của domain).
+import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY } from '~/data/schemas/courseSchema'
 
 export default defineEventHandler(async (event) => {
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
   let query = useSupabaseAdmin(event)
     .from('tbl_course')
     .select(COURSE_LIST_COLUMNS)
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
     .order('start_date', { ascending: false })
     .order('id', { ascending: false })
     .limit(1000)

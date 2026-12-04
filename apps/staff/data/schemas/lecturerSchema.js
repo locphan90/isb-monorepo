@@ -7,10 +7,10 @@
 // Muốn chuyển một trường giữa hai nhóm: sửa hai danh sách dưới đây + file SQL (cột) + hàm save_lecturer.
 
 export const LECTURER_MENU_KEY = 'academic-lecturer-profile' // khớp key trong config/menu.js
-export const LECTURER_STATUS = { ACTIVE: 0, DELETED: 1 }
+export const LECTURER_STATUS = { ACTIVE: 1, DELETED: 0 } // i_status: 1 đang dùng, 0 đã hủy (quy ước chung: core/data/schemas/recordStatus.js)
 
 export const DEGREES = ['Doctor', 'Master', 'Phd candidate', 'PostGrad', 'Bachelor']
-export const PIT_RATES = [10, 15, 20, 25, 30, 3]
+export const PIT_RATES = [0, 10, 15, 20, 25, 30, 3] // 0 = không khấu trừ thuế TNCN (dữ liệu cũ MBA_Lecturer có PIT = 0)
 export const LECTURER_TYPES = ['Khoan viec', 'BTG-WSU MBA', 'BTG-Others', 'Co huu']
 // Chưa có danh sách chính thức, chỉnh tại đây khi có
 export const PAYMENT_TERMS = ['Monthly', 'Quarterly', 'Per course']
@@ -30,7 +30,8 @@ export const LECTURER_COLUMN_FIELDS = {
 export const LECTURER_JSON_FIELDS = [
   'DOB', 'PhoneNo', 'IDNo', 'DOI', 'Nationality', 'Major',
   'TaxNo', 'PITRate', 'BankAccount', 'BankName',
-  'ContractNo', 'PaymentTerm', 'SocialInsurance'
+  'ContractNo', 'PaymentTerm', 'SocialInsurance',
+  'GDoc' // link thư mục Google Drive hồ sơ giảng viên (dữ liệu import từ MBA_Lecturer); form chưa có ô nhập, chỉ giữ nguyên khi sửa
 ]
 
 // Trường kiểu ngày ('YYYY-MM-DD')
@@ -58,5 +59,10 @@ export const emptyLecturerProfile = () => ({
   ContractEnd: null,
   Type: null,
   PaymentTerm: null,
-  SocialInsurance: null
+  SocialInsurance: null,
+  GDoc: ''
 })
+
+// Import giảng viên từ file xuất của bảng MBA_Lecturer (Test Page > Import Lecturer)
+export const LECTURER_IMPORT_MAX_ROWS = 500
+export const LECTURER_IMPORT_MAX_BYTES = 5 * 1024 * 1024

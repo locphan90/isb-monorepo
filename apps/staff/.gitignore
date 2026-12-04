@@ -22,3 +22,6 @@ logs
 .env
 .env.*
 !.env.example
+
+pages/system/Student-Folder-Test.vue
+sql

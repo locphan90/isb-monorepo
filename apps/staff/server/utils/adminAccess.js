@@ -1,4 +1,5 @@
 // Mở rộng của authGuards.js (file riêng để không phải sửa authGuards).
+import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 import { requireAdminAccess, escapeLike } from './authGuards'
 
 // Như requireAdminAccess nhưng chấp nhận quyền của BẤT KỲ menu nào trong danh sách (vd danh sách môn dùng chung
@@ -22,7 +23,7 @@ export const loadUserDomains = async (event, email) => {
     .from('tbl_misc')
     .select('user_role:obj_json')
     .eq('cat', 'USERS')
-    .or('i_status.is.null,i_status.eq.0')
+    .or(ACTIVE_OR_NULL_FILTER)
     .ilike('val', escapeLike(email))
     .maybeSingle()
   if (error) {

@@ -1,9 +1,9 @@
 // Hàm thuần cho form Rate: không đụng Vue / Supabase (dùng cả ở trình duyệt và server)
+// Các giai đoạn Rate được phép trùng nhau (cùng loại môn, cùng Valid From / Valid Thru vẫn nhập được): không kiểm tra trùng / chồng.
 import { RATE_SUBJECT_TYPES, RATE_MAX_AMOUNT } from '../schemas/rateSchema.js'
 import { isQuarter, quarterOfDate } from './subjectTransformer.js'
 
 const str = (v) => String(v ?? '').trim()
-const END = '9999Q4' // ValidThru trống = kéo dài vô hạn
 
 // Kiểm tra form, trả về chuỗi lỗi (rỗng nếu hợp lệ)
 export const validateRateForm = (f) => {
@@ -36,16 +36,6 @@ export const toRateRow = (r) => ({
   validThru: r.objJson?.ValidThru || '',
 })
 
-// Giai đoạn mới có chồng giai đoạn nào đã có (cùng loại môn) không; trả về dòng bị chồng hoặc null
-export const findRateOverlap = (rows, candidate) => {
-  const from = str(candidate.validFrom ?? candidate.ValidFrom)
-  const thru = str(candidate.validThru ?? candidate.ValidThru) || END
-  const type = candidate.subjectType ?? candidate.SubjectType
-  return (
-    rows.find((r) => r.subjectType === type && r.validFrom <= thru && from <= (r.validThru || END)) || null
-  )
-}
-
 // Trạng thái so với quý chứa hôm nay (today = 'YYYY-MM-DD')
 export const rateStatus = (row, today) => {
   const q = quarterOfDate(today)
@@ -57,8 +47,6 @@ export const rateStatus = (row, today) => {
 export { formatAmount } from './subjectTransformer.js'
 
 const ERROR_MESSAGES = {
-  RATE_DUPLICATED: 'A rate for this subject type starting in this quarter already exists.',
-  RATE_OVERLAP: 'This period overlaps an existing rate of the same subject type.',
   RATE_NOT_FOUND: 'Rate not found. It may have been deleted. Please reload.',
   DOMAIN_NOT_ALLOWED: 'You do not have access to this domain.',
   FORBIDDEN: 'You do not have permission to do this.',

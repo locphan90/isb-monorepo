@@ -1,30 +1,39 @@
 <template>
   <div class="student-table-page">
     <div class="table-toolbar">
-      <input v-model="search" placeholder="Search by MSSV or name..." class="search-input" @keyup.enter="onSearchEnter" />
+      <!-- Chỉ ở menu có xem được application (Admission): lọc theo Status, đặt bên trái ô tìm kiếm. Danh sách Admission luôn chỉ lấy hồ sơ application -->
+      <select v-if="showApplicationFilters" v-model="statusFilter" class="status-select" aria-label="Status" @change="onSearchEnter">
+        <option :value="null">All statuses</option>
+        <option v-for="o in APPLICATION_STATUS_FILTER_OPTIONS" :key="o.value" :value="o.value">{{ o.title }}</option>
+      </select>
+      <input v-model="search" :placeholder="showApplicationFilters ? 'Search by ApplicationID or name...' : 'Search by MSSV or name...'" class="search-input" @keyup.enter="onSearchEnter" />
       <v-btn :loading="loading" @click="onSearchEnter">Search</v-btn>
+      <!-- Nút riêng của từng menu (vd Add Application ở Admission), đặt cạnh nút Search; `reload` tải lại danh sách -->
+      <slot name="toolbar" :reload="load" />
     </div>
 
     <div class="table-scroll">
     <table class="student-table">
       <thead>
         <tr>
-          <th>MSSV</th>
+          <th>{{ showApplicationFilters ? 'ApplicationID' : 'MSSV' }}</th>
           <th>Full Name</th>
+          <th v-if="showApplicationFilters">Status</th>
           <th v-if="canField(menuKey, 'objProfile')">Class</th>
           <th v-for="g in booleanGroups" :key="g.key">{{ g.label }}</th>
-          <th v-if="studentActions.length">Action</th>
+          <th v-if="menuActions.length">Action</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="s in students" :key="s.id" class="row" @click="openDetail(s)">
           <td>{{ s.mssv }}</td>
           <td>{{ s.obj_json?.objProfile?.FullName }}</td>
+          <td v-if="showApplicationFilters">{{ statusLabel(s.i_status) }}</td>
           <td v-if="canField(menuKey, 'objProfile')">{{ s.obj_json?.objProfile?.Klass }}</td>
           <td v-for="g in booleanGroups" :key="g.key">{{ completedCount(s, g) }}</td>
-          <td v-if="studentActions.length" class="actions-cell" @click.stop>
+          <td v-if="menuActions.length" class="actions-cell" @click.stop>
             <PermBtn
-              v-for="a in studentActions"
+              v-for="a in actionsFor(s)"
               :key="a.key"
               :menu-key="menuKey"
               :btn-key="a.key"
@@ -65,6 +74,7 @@
       :student="actionModal.student"
       :menu-key="menuKey"
       @saved="load"
+      @converted="load"
       @deleted="load"
     />
   </div>
@@ -73,16 +83,28 @@
 <script setup>
 import { studentProfileSchema } from '#core/data/schemas/studentProfileSchema.js'
 import { getStudentFieldValue } from '~/data/transformers/studentFields.js'
-import { studentActions } from '~/data/schemas/studentActions.js'
+import { getMenuStudentActions, getStudentActionsFor } from '~/data/schemas/studentActions.js'
+import { getMenuStatusScope, statusLabel, APPLICATION_STATUS_FILTER_OPTIONS, STUDENT_STATUS_RANGES } from '~/data/schemas/studentStatus.js'
 
 const props = defineProps({
   menuKey: { type: String, required: true },
   detailRoute: { type: String, required: true },
 })
 
+// Bộ icon action riêng của menu này (khai ở data/schemas/studentActions.js)
+const menuActions = computed(() => getMenuStudentActions(props.menuKey))
+
 const { canField } = usePermission()
 const { loadSettings } = useStudentProfileSettings()
 const { fetchStudentList } = useStudentData()
+const { run: runApplicationAction } = useApplicationActions({ onChanged: () => load() })
+
+// Menu xem được application (phạm vi status của menu gồm 20-29): hiện cột Status + bộ lọc
+const showApplicationFilters = computed(() => getMenuStatusScope(props.menuKey)[1] >= STUDENT_STATUS_RANGES.application[0])
+const statusFilter = ref(null)
+
+// Action hiện ra cho từng dòng theo status của sinh viên đó
+const actionsFor = (student) => getStudentActionsFor(props.menuKey, student.i_status)
 const snackbar = useSnackbarStore()
 
 const search = ref('')
@@ -119,6 +141,8 @@ async function load() {
       page: page.value,
       pageSize: pageSize.value,
       menuKey: props.menuKey,
+      statuses: showApplicationFilters.value && statusFilter.value !== null ? [statusFilter.value] : [],
+      applicationsOnly: showApplicationFilters.value, // Admission luôn chỉ lấy hồ sơ application
     })
     students.value = data
     totalCount.value = count
@@ -156,6 +180,10 @@ function openDetail(s) {
 
 const actionModal = reactive({ open: false, type: null, student: null })
 function openAction(action, student) {
+  if (action.run) {
+    runApplicationAction(action, student)
+    return
+  }
   actionModal.type = action.modal
   actionModal.student = student
   actionModal.open = true
@@ -173,9 +201,18 @@ function openAction(action, student) {
   gap: 8px;
   margin-bottom: 14px;
 }
+.status-select {
+  width: 130px;
+  padding: 0.45rem 0.4rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 15px;
+  background: #fff;
+}
 .search-input {
   flex: 1;
-  max-width: 320px;
+  min-width: 240px;
+  max-width: 640px;
   padding: 0.45rem 0.75rem;
   border: 1px solid #d1d5db;
   border-radius: 6px;

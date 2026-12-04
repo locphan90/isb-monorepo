@@ -1,28 +1,56 @@
 <!--
   components/StudentProfile/StudentActionModal.vue
 
-  Modal DÙNG CHUNG cho mọi action trong config/StudentActions.js — mở ra
+  Modal DÙNG CHUNG cho mọi action trong data/schemas/studentActions.js — mở ra
   đúng nội dung theo `type` (khớp field `modal` của từng action).
 
-  Các type còn lại (grades/schedule/payment) vẫn là KHUNG (TODO) — nối dữ
-  liệu thật khi có bảng tương ứng. Thêm action mới chỉ cần thêm 1 nhánh
-  v-else-if bên dưới + 1 dòng trong config/StudentActions.js.
+  - `grades`: mở khung báo cáo dùng chung (ReportViewer, báo cáo `student-grades`: bảng điểm của sinh viên từ tbl_grade,
+    xem trên web và xuất PDF, giống nút Grades ở Create Course). Không dùng khung dialog nhỏ bên dưới.
+  - Các type còn lại (schedule/payment/sendSchedule) vẫn là KHUNG (TODO) — nối dữ
+  liệu thật khi có bảng tương ứng. Thêm action mới: 1 dòng trong studentActionDefs + gán cho menu
+  trong menuStudentActions (data/schemas/studentActions.js), rồi thêm 1 nhánh v-else-if bên dưới
+  và 1 dòng trong TITLES.
 -->
 <template>
-  <v-dialog :model-value="modelValue" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
+  <!-- View Grades: khung báo cáo toàn màn hình. Quyền kiểm theo menu đang bấm + nút view_grades (server). -->
+  <ReportViewer
+    :model-value="modelValue && type === 'grades'"
+    report-key="student-grades"
+    :params="{ mssv: student?.mssv, menu_key: menuKey }"
+    :title="`Grades — ${student?.obj_json?.objProfile?.FullName || ''} (${student?.mssv || ''})`"
+    @update:model-value="onDialogUpdate"
+  />
+
+  <!-- Edit Application: form đầy đủ của Admission (nạp hồ sơ đủ mọi trường từ server, không theo Student Data Display) -->
+  <ApplicationFormModal
+    :model-value="modelValue && type === 'editApplication'"
+    :application="type === 'editApplication' ? student : null"
+    @update:model-value="onDialogUpdate"
+    @saved="emit('saved')"
+  />
+
+  <!-- Convert to Student: nhập MSSV + Class cho hồ sơ Offered -->
+  <ConvertToStudentModal
+    :model-value="modelValue && type === 'convertToStudent'"
+    :application="type === 'convertToStudent' ? student : null"
+    @update:model-value="onDialogUpdate"
+    @converted="emit('converted')"
+  />
+
+  <v-dialog :model-value="modelValue && type !== 'grades' && type !== 'editApplication' && type !== 'convertToStudent'" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
     <v-card v-if="student">
       <v-card-title>{{ title }}</v-card-title>
       <v-card-text :class="{ 'scrollable-content': type === 'edit' }">
         <p class="student-name">{{ student.obj_json?.objProfile?.FullName }} — {{ student.mssv }}</p>
 
-        <p v-if="type === 'grades'">
-          TODO: connect real grade data (MBA_Grade/tbl_grade table).
-        </p>
-        <p v-else-if="type === 'schedule'">
+        <p v-if="type === 'schedule'">
           TODO: connect real schedule data.
         </p>
         <p v-else-if="type === 'payment'">
           TODO: connect real payment status data.
+        </p>
+        <p v-else-if="type === 'sendSchedule'">
+          TODO: send the class schedule to the student (email / notification).
         </p>
 
         <template v-else-if="type === 'edit'">
@@ -47,7 +75,7 @@ const props = defineProps({
   student: { type: Object, default: null },
   menuKey: { type: String, required: true }, // menu (phòng ban) đang thao tác: server dùng để kiểm tra quyền và nhóm dữ liệu được sửa
 })
-const emit = defineEmits(['update:modelValue', 'saved', 'deleted'])
+const emit = defineEmits(['update:modelValue', 'saved', 'deleted', 'converted'])
 
 const { updateStudent, retireStudent } = useStudentData()
 
@@ -55,7 +83,10 @@ const TITLES = {
   grades: 'View Grades',
   schedule: 'View Schedule',
   payment: 'Payment Status',
+  sendSchedule: 'Send Schedule',
   edit: 'Edit Student',
+  editApplication: 'Edit Application',
+  convertToStudent: 'Convert to Student',
 }
 const title = computed(() => TITLES[props.type] || '')
 
@@ -106,7 +137,7 @@ async function handleSave() {
 
 async function handleDelete() {
   const name = props.student.obj_json?.objProfile?.FullName || props.student.mssv
-  if (!confirm(`Delete ${name}? This sets the record inactive (i_status = 1) — it will not be permanently removed.`)) {
+  if (!confirm(`Delete ${name}? This sets the record inactive (i_status = 0) — it will not be permanently removed.`)) {
     return
   }
 

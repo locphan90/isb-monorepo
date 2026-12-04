@@ -1,6 +1,6 @@
 // Lớp mỏng gọi repository + transformer; lỗi nghiệp vụ được throw để page hiện snackbar
 import {
-  fetchSubjectsByDomain, fetchCourseNamesByPrefix, fetchCourseRate, fetchCoursePics, createCourseViaApi,
+  fetchSubjectsByDomain, fetchCourseNamesByPrefix, fetchCourseRates, fetchCoursePics, createCourseViaApi,
   fetchCourseListViaApi, updateCourseViaApi
 } from '~/data/repositories/courseRepository'
 import {
@@ -29,10 +29,10 @@ export const useCourseData = () => {
     }
   }
 
-  // Rate hiệu lực của môn tại một quý ({ subjectType, rate }); lỗi trả { error: true } để page hiện cảnh báo
-  async function fetchRate(domain, subject, quarter) {
+  // Các Rate hợp lệ của môn tại một quý ({ subjectType, rates }); lỗi trả { error: true } để page hiện cảnh báo
+  async function fetchRates(domain, subject, quarter) {
     try {
-      return await fetchCourseRate({ domain, prg: subject.prg, subjCode: subject.value, quarter })
+      return await fetchCourseRates({ domain, prg: subject.prg, subjCode: subject.value, quarter })
     } catch {
       return { error: true }
     }
@@ -44,7 +44,7 @@ export const useCourseData = () => {
     return await fetchCoursePics(domain)
   }
 
-  // subject: item của ô chọn môn ({ value, prg, ... }); trả về { courseName, rate, pic, picSaved } (tên và rate do DB cấp / tra)
+  // subject: item của ô chọn môn ({ value, prg, ... }); trả về { courseName, rate, rates, pic, picSaved, detailsSaved } (tên và rate do DB cấp / tra)
   async function createCourse(form, subject, domain) {
     const payload = toCreateCoursePayload(form, subject, domain)
     const err = validateCourseForm(payload)
@@ -81,5 +81,5 @@ export const useCourseData = () => {
     }
   }
 
-  return { fetchSubjects, fetchCourseNames, fetchRate, fetchPics, createCourse, fetchCourses, updateCourse }
+  return { fetchSubjects, fetchCourseNames, fetchRates, fetchPics, createCourse, fetchCourses, updateCourse }
 }

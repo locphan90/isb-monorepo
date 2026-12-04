@@ -14,5 +14,12 @@ export const lecturerRepository = {
   // payload: { id?, email, fullName, type, highestDegree, contractStart, contractEnd, objJson } -> { id }
   async save(payload) {
     return await $fetch('/api/lecturer/save', { method: 'POST', body: payload })
+  },
+
+  // File xuất từ bảng MBA_Lecturer (.xlsx / .csv) -> { total, created, skipped: [{ row, name, reason }] }
+  async importFile(file) {
+    const body = new FormData()
+    body.append('file', file)
+    return await $fetch('/api/lecturer/import', { method: 'POST', body })
   }
 }

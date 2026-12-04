@@ -2,6 +2,7 @@
 import { menuItems } from '~/config/menu'
 import { STUDENT_GROUP_KEYS, groupsFromSettings } from '~/data/transformers/studentJson'
 import { throwInvalid } from './subjectAdmin'
+import { menuHasStudentAction } from '~/data/schemas/studentActions'
 
 // Các menu có trang danh sách sinh viên (menu.js đánh dấu `studentList: true`, kể cả menu con nhiều cấp)
 const collectListMenus = (items) =>
@@ -27,11 +28,16 @@ export const loadDeptSettings = async (event, menuKey) => {
 }
 
 // Kiểm tra quyền menu (và nút nếu có) của người đang đăng nhập cho một trang danh sách sinh viên.
-// Trả về { email, isSuper, groups }: groups = các nhóm dữ liệu được thấy / sửa (SYS / SYSADMIN: tất cả).
+// Trả về { email, isSuper, groups }: groups = các nhóm dữ liệu được thấy / sửa theo cấu hình của menu đó
+// (System > Student Data Display). Áp dụng cho mọi người, kể cả SYS / SYSADMIN.
 export const requireStudentAccess = async (event, menuKey, buttonKey = null) => {
   const key = assertStudentListMenu(menuKey)
+  // Action phải thuộc bộ action của menu (data/schemas/studentActions.js), kể cả với SYS / SYSADMIN
+  if (buttonKey && !menuHasStudentAction(key, buttonKey)) {
+    throw createError({ statusCode: 403, statusMessage: 'ACTION_NOT_AVAILABLE_FOR_MENU' })
+  }
   const { email, isSuper } = await requireAdminAccess(event, key, buttonKey)
-  const groups = isSuper ? STUDENT_GROUP_KEYS : groupsFromSettings(await loadDeptSettings(event, key))
+  const groups = groupsFromSettings(await loadDeptSettings(event, key))
   return { email, isSuper, groups }
 }
 

@@ -20,10 +20,10 @@ export function usePermission() {
     return user.value?.permissions?.[menuKey]?.buttons?.[btnKey] === true
   }
 
-  // Cấu hình THEO PHÒNG BAN (không theo user) — xem useDeptSettings.js.
-  // SYS/SYSADMIN vẫn luôn thấy hết, kể cả khi phòng ban chưa cấu hình gì.
+  // Cấu hình THEO MENU / phòng ban (không theo user) — xem useStudentProfileSettings.js.
+  // Áp dụng cho MỌI người dùng, kể cả SYS / SYSADMIN: menu chưa tick nhóm nào thì nhóm đó không hiện.
+  // (Muốn xem đủ dữ liệu: tick đủ nhóm cho menu đó ở System > Student Data Display.)
   function canField(menuKey, fieldGroupKey) {
-    if (isSuperAdmin.value) return true
     return settingsCache.value?.[menuKey]?.[fieldGroupKey] === true
   }
 

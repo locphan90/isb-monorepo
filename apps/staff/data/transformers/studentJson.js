@@ -12,6 +12,7 @@ const TEXT_MAX = 500
 const MAX_REQUIRED_SUBJECTS = 300
 const SUBJECT_CODE_RE = /^[A-Za-z0-9_.-]{1,60}$/
 const MAX_CURRENCY = 1e13
+const MAX_SCORE = 1000
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 // Ngày thật theo lịch ('2023-02-30' và '2000-13-45' đều không hợp lệ; không ném lỗi)
@@ -74,6 +75,10 @@ const coerceField = (field, v) => {
     case 'currency':
       if (v === null) return null
       if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > MAX_CURRENCY) throw bad(`${field.label}: must be a number.`)
+      return v
+    case 'number': // điểm số (vd điểm thành phần L/R/W/S); số hữu hạn, 0 trở lên
+      if (v === null) return null
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_SCORE) throw bad(`${field.label}: must be a number (0 or more).`)
       return v
     case 'date':
       if (v === null || v === '') return v

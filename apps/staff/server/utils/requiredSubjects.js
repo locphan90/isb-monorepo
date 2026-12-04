@@ -1,6 +1,7 @@
 // Danh sách "môn cần phải học" (System > Required Subjects) nằm trong MỘT dòng tbl_misc:
 //   cat = 'SUBJECTS', val = 'REQUIRED_LIST', arr_json = { subjects: [{ code, name, prg, major, domain }] }
 // Chứa môn của MỌI domain; mỗi domain chỉ được sửa phần của mình (server gộp lại, không tin client gửi domain khác).
+import { STATUS } from '#core/data/schemas/recordStatus'
 import { PROGRAMS_BY_DOMAIN, REQUIRED_SUBJECTS_MAX, REQUIRED_SUBJECT_TEXT_MAX } from '~/data/schemas/subjectSchema'
 
 const TABLE = 'tbl_misc'
@@ -53,7 +54,7 @@ export const saveRequiredSubjectsRow = async (event, id, subjects) => {
   const db = useSupabaseAdmin(event).from(TABLE)
   const { error } = id
     ? await db.update({ arr_json: { subjects } }).eq('id', id)
-    : await db.insert({ cat: CAT, val: VAL, arr_json: { subjects }, i_status: 0 })
+    : await db.insert({ cat: CAT, val: VAL, arr_json: { subjects }, i_status: STATUS.ACTIVE })
   if (error) {
     console.error('[required-subjects] save failed:', error.message)
     throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })

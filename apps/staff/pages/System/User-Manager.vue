@@ -72,7 +72,7 @@
             <v-btn v-else :loading="saving" :disabled="saving" @click="saveUser">Update</v-btn>
             <span class="spacer" />
             <v-btn
-              v-if="isExistingUser && currentUser.i_status !== 1"
+              v-if="isExistingUser && currentUser.i_status !== STATUS.CANCELLED"
               :loading="saving"
               :disabled="saving"
               @click="retireUser"
@@ -95,6 +95,7 @@
 
 <script setup>
 import { availableRanks } from '~/config/rights.js'
+import { STATUS } from '#core/data/schemas/recordStatus'
 import * as userRepository from '~/data/repositories/userRepository.js'
 
 const { user: sessionUser } = useUserSession()
@@ -121,7 +122,7 @@ const copyRoleToo = ref(false)
 
 const showForm = computed(() => creating.value || currentUser.value !== null)
 // Chỉ lấy user còn hoạt động làm nguồn copy
-const copySources = computed(() => users.value.filter((u) => u.i_status !== 1))
+const copySources = computed(() => users.value.filter((u) => u.i_status !== STATUS.CANCELLED))
 
 // ── form state ───────────────────────────────────────────────────────────────
 const form = reactive({
@@ -309,7 +310,7 @@ async function retireUser() {
     await userRepository.retireUser(currentUser.value.id, sessionUser.value?.email ?? null)
     setFeedback('User retired.', false)
     await loadUsers()
-    currentUser.value = { ...currentUser.value, i_status: 1 }
+    currentUser.value = { ...currentUser.value, i_status: STATUS.CANCELLED }
   } catch (e) {
     setFeedback(e.message, true)
   } finally {

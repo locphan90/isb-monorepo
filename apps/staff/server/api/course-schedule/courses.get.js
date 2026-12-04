@@ -1,5 +1,6 @@
 // Danh sách khóa học để xếp lịch. Mặc định chỉ các khóa còn hiệu lực (chưa kết thúc);
 // ?includePast=1 để xem cả các khóa đã kết thúc.
+import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_SCHEDULE_MENU_KEY } from '~/data/schemas/courseScheduleSchema'
 
 export default defineEventHandler(async (event) => {
@@ -11,7 +12,7 @@ export default defineEventHandler(async (event) => {
   let query = useSupabaseAdmin(event)
     .from('tbl_course')
     .select('id, course_name, subject, start_date, end_date, obj_lecturer')
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
     .order('start_date', { ascending: false })
     .limit(1000)
   if (!includePast) query = query.gte('end_date', today)

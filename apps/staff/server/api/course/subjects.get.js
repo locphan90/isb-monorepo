@@ -2,6 +2,7 @@
 // ?domain=MBA  =>  { domain, subjects: [{ subj_code, prg, obj_json }] }
 // Quyền: menu Create Course HOẶC Course Schedule. Domain do server xác nhận theo user.
 // Không trả arr_json (học phí): form khóa học không cần.
+import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY } from '~/data/schemas/courseSchema'
 import { COURSE_SCHEDULE_MENU_KEY } from '~/data/schemas/courseScheduleSchema'
 
@@ -13,7 +14,7 @@ export default defineEventHandler(async (event) => {
     .from('tbl_subject')
     .select('subj_code, prg, obj_json')
     .eq('domain', domain)
-    .or('i_status.is.null,i_status.eq.0') // bỏ môn đã xóa mềm
+    .or(ACTIVE_OR_NULL_FILTER) // bỏ môn đã xóa mềm
     .order('subj_code')
     .order('prg')
     .limit(2000)

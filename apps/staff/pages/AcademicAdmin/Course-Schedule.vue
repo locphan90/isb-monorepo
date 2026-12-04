@@ -435,7 +435,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 </script>
 
 <style scoped>
-.schedule-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; max-width: 1400px; }
+.schedule-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; max-width: none; width: 100%; }
 @media (max-width: 960px) { .schedule-page { grid-template-columns: 1fr; } }
 
 .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

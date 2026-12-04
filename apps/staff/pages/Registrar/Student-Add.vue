@@ -50,7 +50,7 @@ async function create() {
 </script>
 
 <style scoped>
-.student-add-page { max-width: 900px; }
+.student-add-page { max-width: none; width: 100%; }
 
 .form-card {
   background: #fff;
@@ -74,7 +74,7 @@ async function create() {
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 15px;
-  max-width: 320px;
+  max-width: none;
 }
 
 .divider {

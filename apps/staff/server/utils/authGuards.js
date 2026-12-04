@@ -1,5 +1,6 @@
 // server/utils/authGuards.js
 // Kiểm tra quyền ở SERVER cho các API mới. Mọi danh tính lấy từ session (cookie đã ký), không nhận từ client.
+import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 
 // PHẢI khớp composables/usePermission.js
 const SUPER_ADMIN_RANKS = ['SYS', 'SYSADMIN']
@@ -20,7 +21,7 @@ export const requireAdminAccess = async (event, menuKey, buttonKey = null) => {
     .from('tbl_misc')
     .select('user_role:obj_json, user_right:arr_json')
     .eq('cat', 'USERS')
-    .or('i_status.is.null,i_status.eq.0')
+    .or(ACTIVE_OR_NULL_FILTER)
     .ilike('val', escapeLike(email))
     .maybeSingle()
 
@@ -52,7 +53,7 @@ export const requireStaffSession = async (event) => {
     .from('tbl_misc')
     .select('val')
     .eq('cat', 'USERS')
-    .or('i_status.is.null,i_status.eq.0')
+    .or(ACTIVE_OR_NULL_FILTER)
     .ilike('val', escapeLike(email))
     .maybeSingle()
 

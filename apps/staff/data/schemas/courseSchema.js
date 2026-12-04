@@ -1,21 +1,40 @@
 // Khai báo cấu trúc bảng tbl_course (chỉ khai báo, không có logic)
-// Cột: id, course_name, subject, coef, rate, pic, start_date, end_date, obj_lecturer, i_status, created_by, created_at, updated_at
+// Cột: id, course_name, subject, coef, rate, obj_rate, pic, start_date, end_date, obj_lecturer, i_status, created_by, created_at, updated_at
+// obj_rate = các Rate chọn lúc tạo khóa (xem sql/20261120_multi_rate.sql); rate = Rate chọn đầu tiên (cột cũ)
 // File này server cũng import (qua courseRules.js) nên không import gì từ Vue/Nuxt.
 
 export const COURSE_TABLE = 'tbl_course'
-export const COURSE_STATUS = { ACTIVE: 0, DELETED: 1 } // xóa luôn là soft delete (i_status = 1)
+export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft delete (i_status = 0); quy ước chung: core/data/schemas/recordStatus.js
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
-export const COURSE_BUTTONS = { EDIT: 'edit' } // nút phân quyền (PermBtn) của menu Create Course
+export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list' } // nút phân quyền (PermBtn) của menu Create Course
 
 export const COURSE_LECTURER_ROLES = ['Lecturer', 'Teaching assistant']
 
-export const emptyCourseLecturer = () => ({
+// Chi phí khác trả cho giảng viên (ngoài lương dạy): loại, đơn vị tính, đơn giá và số lượng
+export const COURSE_COST_TYPES = ['Per Diem', 'Air Ticket', 'Other']
+export const COURSE_COST_UNITS = ['Ticket(s)', 'Day(s)']
+// Gợi ý đơn vị theo loại chi phí khi người dùng đổi loại (Other: giữ nguyên đơn vị đang chọn)
+export const COURSE_COST_UNIT_BY_TYPE = { 'Per Diem': 'Day(s)', 'Air Ticket': 'Ticket(s)' }
+export const COURSE_MAX_OTHER_COSTS = 20 // số dòng chi phí khác tối đa cho một giảng viên
+
+export const emptyOtherCost = () => ({
+  type: 'Per Diem',
+  unit: 'Day(s)',
+  unit_price: 0,
+  qty: 1
+})
+
+// defaults: giá trị mặc định cho dòng mới { cost_up, start_date, end_date } (Rate đã chọn, ngày đầu / cuối của khóa)
+export const emptyCourseLecturer = (defaults = {}) => ({
   lecturer: null,  // giảng viên chọn từ danh sách: { email, name }
   role: 'Lecturer',
-  cost_up: 0,      // lương theo giờ
+  cost_up: defaults.cost_up ?? 0, // lương theo giờ (mặc định = Rate đã chọn của khóa)
   cost_qty: 0,     // số giờ dạy
-  noofsection: 0   // số buổi dạy
+  noofsection: 0,  // số buổi dạy
+  start_date: defaults.start_date ?? '', // ngày bắt đầu dạy 'YYYY-MM-DD' (mặc định = ngày đầu của khóa)
+  end_date: defaults.end_date ?? '',     // ngày kết thúc dạy (mặc định = ngày cuối của khóa)
+  other_costs: []  // [{ type, unit, unit_price, qty }]
 })
 
 // quarter: quý dạng 'YYYYQn' (vd '2026Q4'); khóa kéo dài cả quý nên không còn nhập ngày bắt đầu/kết thúc
@@ -23,7 +42,7 @@ export const emptyCourseLecturer = () => ({
 // program: chỉ dùng khi môn học KHÔNG có program hợp lệ (môn cũ lưu tên domain trong cột prg): chọn program của lớp lúc tạo khóa
 // class_name: chỉ dùng cho domain nhập tay tên lớp (vd WSU)
 // pic: email người phụ trách (PIC) chọn từ tbl_misc (cat = 'PIC', val = domain); '' = chưa chọn. Lưu ở cột tbl_course.pic
-// Rate không nhập tay: tra theo loại môn + quý
+// rate_ids: id các Rate được chọn (nhiều Rate); danh sách Rate hợp lệ tra theo loại môn + quý, server kiểm tra lại
 export const emptyCourseForm = () => ({
   subject_key: '',
   quarter: '',
@@ -31,5 +50,6 @@ export const emptyCourseForm = () => ({
   class_name: '',
   pic: '',
   coef: 1,
+  rate_ids: [],
   lecturers: [emptyCourseLecturer()]
 })

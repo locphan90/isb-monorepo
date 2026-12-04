@@ -29,13 +29,14 @@
         @click="select(opt)"
       >
         <span>{{ opt.email }}</span>
-        <span v-if="opt.i_status === 1" class="tag retired">retired</span>
+        <span v-if="opt.i_status === STATUS.CANCELLED" class="tag retired">retired</span>
       </li>
     </ul>
   </div>
 </template>
 
 <script setup>
+import { STATUS } from '#core/data/schemas/recordStatus'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   options: { type: Array, default: () => [] },

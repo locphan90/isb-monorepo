@@ -28,5 +28,10 @@ export const useLecturerData = () => {
     return await wrap(() => repo.save({ ...toLecturerPayload(form), ...(editingId ? { id: editingId } : {}) }))
   }
 
-  return { fetchLecturers, fetchLecturer, saveLecturer }
+  // Import từ file xuất của MBA_Lecturer; server kiểm tra quyền menu Lecturer Profile
+  async function importLecturers(file) {
+    return await wrap(() => repo.importFile(file))
+  }
+
+  return { fetchLecturers, fetchLecturer, saveLecturer, importLecturers }
 }

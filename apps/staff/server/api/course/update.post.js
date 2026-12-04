@@ -4,6 +4,8 @@
 // - Quyền: menu Create Course + nút `edit`. Khóa phải còn dùng và thuộc domain của user (domain do server xác nhận).
 // - PIC phải nằm trong danh sách PIC của domain (hoặc giữ nguyên giá trị đang có); '' = bỏ PIC.
 // - Giảng viên: email phải là giảng viên đang hoạt động (hoặc đã có sẵn trong khóa); tên lấy từ DB, không lấy từ client.
+//   Sửa được cả ngày dạy và chi phí khác của từng giảng viên. Rate đã chọn của khóa không đổi.
+import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY, COURSE_BUTTONS } from '~/data/schemas/courseSchema'
 import { validateCourseUpdate } from '~/data/transformers/courseRules'
 
@@ -21,7 +23,7 @@ export default defineEventHandler(async (event) => {
     .from('tbl_course')
     .select(COURSE_LIST_COLUMNS)
     .eq('id', id)
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
     .limit(1)
   if (findError) {
     console.error('[course] find failed:', findError.message)
@@ -37,13 +39,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const keepNames = new Map(courseLecturersOf(current).map((l) => [l.email, l.name]))
-  const lecturers = await normalizeCourseLecturers(event, body.lecturers, keepNames)
+  // Ngày dạy trống = ngày đầu / cuối của khóa
+  const lecturers = await normalizeCourseLecturers(event, body.lecturers, keepNames, {
+    start: toDateOnly(current.start_date), end: toDateOnly(current.end_date),
+  })
 
   const { data: saved, error } = await admin
     .from('tbl_course')
     .update({ coef: Number(body.coef), pic: pic || null, obj_lecturer: lecturers, updated_at: new Date().toISOString() })
     .eq('id', id)
-    .eq('i_status', 0)
+    .eq('i_status', STATUS.ACTIVE)
     .select(COURSE_LIST_COLUMNS)
     .limit(1)
   if (error) {
