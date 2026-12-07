@@ -1,21 +1,33 @@
 <!--
   Academic Admin > Course Schedule
-  Xếp lịch học cho các khóa tạo ở "Create Course": chọn khóa (mặc định chỉ khóa còn hiệu lực), rồi
+  Xếp lịch học cho các khóa tạo ở "Create Course": chọn khóa, rồi
   đặt ngày học, giờ, phòng, giảng viên, ghi chú bằng lịch. Có thể lập nhanh theo thứ trong tuần,
   bấm từng ngày để thêm/sửa/xóa, rồi bấm Save một lần. Sửa lại một ngày về sau cũng làm ở đây.
   Dữ liệu lưu ở tbl_course_schedule qua /api/course-schedule (server kiểm tra quyền menu + nút Save).
+  Danh sách khóa hiển thị và tìm giống Create Course: mặc định chỉ khóa còn hiệu lực (chưa kết thúc); có ô tìm theo chữ (course, subject)
+  và ô Quarter để tìm theo quý. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
 -->
 <template>
   <div class="schedule-page">
     <!-- ── Danh sách khóa ───────────────────────────────────────────────── -->
     <aside class="card courses">
       <div class="card-title">Courses</div>
-      <input v-model="search" type="text" placeholder="Search course or subject" autocomplete="off" />
-      <label class="check-row"><input v-model="includePast" type="checkbox" /><span>Show past courses</span></label>
+      <!-- Ô tìm giống Create Course: chữ (course, subject) + quý -->
+      <div class="native-fields list-tools">
+        <v-text-field v-model="search" label="Search course or subject" density="compact" hide-details clearable />
+        <v-select
+          v-model="searchQuarter"
+          :items="searchQuarterOptions"
+          label="Quarter"
+          density="compact"
+          hide-details
+          clearable
+        />
+      </div>
 
       <v-progress-linear v-if="loadingCourses || loadingSubjects" indeterminate />
       <p v-else-if="!visibleCourses.length" class="hint">
-        No courses found{{ includePast ? '' : ' (only courses that have not ended are shown)' }}.
+        {{ hasFilter ? 'No courses match your search.' : 'No active courses. Use the search to find past courses.' }}
       </p>
 
       <div class="course-list">
@@ -40,6 +52,23 @@
 
     <!-- ── Lịch của khóa đang chọn ──────────────────────────────────────── -->
     <section class="main">
+      <!-- Báo cáo đăng ký phòng học: thẻ riêng, luôn hiện (không cần chọn khóa); lấy mọi khóa trong khoảng ngày, không cần Save -->
+      <div class="card">
+        <div class="card-title">Room booking report</div>
+        <div class="report-row">
+          <div class="field"><label class="label">From</label><input v-model="report.from" type="date" /></div>
+          <div class="field"><label class="label">To</label><input v-model="report.to" type="date" /></div>
+          <PermBtn
+            :menu-key="COURSE_SCHEDULE_MENU_KEY"
+            :btn-key="COURSE_SCHEDULE_BUTTONS.ROOM_REPORT"
+            label="Room booking report"
+            :loading="report.loading"
+            @click="downloadRoomReport"
+          >Export Excel</PermBtn>
+        </div>
+        <div class="hint">Lists every saved session with a room, for all courses, in the date range (room, class, lecturer, date, time).</div>
+      </div>
+
       <div v-if="!selected" class="card empty">Select a course on the left to plan its schedule.</div>
 
       <template v-else>
@@ -206,12 +235,14 @@ import { formatDateLong } from '#core/data/transformers/scheduleDates'
 import {
   fromServerSession, newSession, sessionsForWeekdays, sortSessions, diffSchedule, validateSchedule, courseMatchesSubjects,
 } from '~/data/transformers/courseScheduleTransformer'
+import { buildQuarterOptions } from '~/data/transformers/subjectTransformer'
+import { courseInQuarter } from '~/data/transformers/courseRules'
 
 definePageMeta({ title: 'Course Schedule — Academic Admin' })
 
 const STATUS_LABEL = { running: 'In progress', upcoming: 'Upcoming', ended: 'Ended' }
 
-const { fetchCourses, fetchSchedule, saveSchedule } = useCourseSchedule()
+const { fetchCourses, fetchSchedule, saveSchedule, downloadRoomReport: fetchRoomReport } = useCourseSchedule()
 const { fetchSubjects } = useCourseData()
 const snackbar = useSnackbarStore()
 const { user } = storeToRefs(useUserStore())
@@ -223,32 +254,43 @@ const fail = async (e, fallback) => {
 }
 
 // ── danh sách khóa ───────────────────────────────────────────────────────────
-const includePast = ref(false)
 const search = ref('')
+const searchQuarter = ref('') // lọc theo quý 'YYYYQn'; '' = mọi quý
 const courses = ref([])
 const loadingCourses = ref(false)
 const subjectCodes = ref([])
 const loadingSubjects = ref(false)
 
+// Quý để lọc: 12 quý trước đến 7 quý sau quý hiện tại (giờ Việt Nam), xếp từ mới đến cũ — giống Create Course
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+const searchQuarterOptions = buildQuarterOptions(`${Number(today.slice(0, 4)) - 3}${today.slice(4)}`, 20).reverse()
+// Đang tìm (có chữ hoặc có chọn quý): lấy cả khóa đã kết thúc; không tìm thì chỉ khóa còn hiệu lực
+const hasFilter = computed(() => !!(search.value || '').trim() || !!searchQuarter.value)
+
 const visibleCourses = computed(() => {
-  const q = search.value.trim().toLowerCase()
+  const q = (search.value || '').trim().toLowerCase()
   return courses.value.filter((c) => {
     if (!courseMatchesSubjects(c.courseName, subjectCodes.value)) return false // chỉ khóa của domain đang chọn
+    if (searchQuarter.value && !courseInQuarter(c, searchQuarter.value)) return false
     return !q || c.courseName.toLowerCase().includes(q) || c.subject.toLowerCase().includes(q)
   })
 })
 
+let courseListRequest = 0
 async function loadCourses() {
+  const id = ++courseListRequest
   loadingCourses.value = true
   try {
-    courses.value = (await fetchCourses(includePast.value)).courses
+    const res = (await fetchCourses(hasFilter.value)).courses
+    if (id === courseListRequest) courses.value = res
   } catch (e) {
-    await fail(e, 'Failed to load courses.')
+    if (id === courseListRequest) await fail(e, 'Failed to load courses.')
   } finally {
-    loadingCourses.value = false
+    if (id === courseListRequest) loadingCourses.value = false
   }
 }
-watch(includePast, loadCourses, { immediate: true })
+// Chuyển giữa "không tìm" và "đang tìm" thì tải lại (gõ thêm chữ khi đang tìm không gọi lại server)
+watch(hasFilter, loadCourses, { immediate: true })
 
 // Môn học theo domain đang chọn (giống trang Create Course)
 watch(() => user.value.domain, async (domain) => {
@@ -347,6 +389,24 @@ async function reload() {
     await fail(e, 'Failed to load the schedule.')
   } finally {
     loadingSchedule.value = false
+  }
+}
+
+// ── báo cáo đăng ký phòng (Excel) ─────────────────────────────────────────────
+// Mặc định 7 ngày kể từ hôm nay; dữ liệu lấy từ các buổi đã lưu ở server
+const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+const report = reactive({ from: today, to: addDays(today, 6), loading: false })
+
+async function downloadRoomReport() {
+  if (!report.from || !report.to) return notify('Please choose both From and To dates.', 'warning')
+  if (report.from > report.to) return notify('From date must not be after To date.', 'warning')
+  report.loading = true
+  try {
+    await fetchRoomReport(report.from, report.to, `Room_Booking_${report.from.replaceAll('-', '')}_${report.to.replaceAll('-', '')}.xlsx`)
+  } catch (e) {
+    await fail(e, 'Failed to create the room booking report.')
+  } finally {
+    report.loading = false
   }
 }
 
@@ -455,8 +515,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 .hint { font-size: 0.8rem; color: #64748b; }
 .actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 
-.check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: #334155; }
-.check-row input { cursor: pointer; accent-color: #0855e3; width: auto; }
+.list-tools { display: flex; flex-direction: column; gap: 8px; }
 
 /* danh sách khóa */
 .course-list { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
@@ -495,6 +554,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   border-top: 1px solid #f1f5f9; padding-top: 0.75rem;
 }
+
+/* báo cáo đăng ký phòng */
+.report-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.report-row .field { width: 170px; }
 
 /* bảng các buổi */
 .table-wrap { overflow-x: auto; }

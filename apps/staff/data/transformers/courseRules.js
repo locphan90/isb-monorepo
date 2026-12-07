@@ -21,6 +21,12 @@ export const quarterRange = (quarter) => {
   return { start: `${year}-${pad(startMonth)}-01`, end: `${year}-${pad(endMonth)}-${pad(lastDay)}` }
 }
 
+// Khóa thuộc quý: khoảng ngày của khóa giao với khoảng ngày của quý ('YYYYQn'). Dùng ở Create Course và Course Schedule
+export const courseInQuarter = (course, quarter) => {
+  const { start, end } = quarterRange(quarter)
+  return !!course.startDate && !!course.endDate && course.startDate <= end && course.endDate >= start
+}
+
 // Ký tự đầu của program, in hoa: 'Talent' -> 'T', 'PSO' -> 'P'
 export const prgLetter = (prg) => str(prg).charAt(0).toUpperCase()
 

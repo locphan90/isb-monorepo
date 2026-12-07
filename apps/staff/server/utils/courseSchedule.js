@@ -2,7 +2,7 @@
 // Kiểm tra và làm sạch dữ liệu lưu lịch học. Mọi thứ client gửi lên đều bị kiểm tra lại ở đây.
 import { STATUS } from '#core/data/schemas/recordStatus'
 import {
-  SCHEDULE_ROOM_MAX, SCHEDULE_NOTE_MAX, SCHEDULE_MAX_CHANGES_PER_SAVE,
+  SCHEDULE_ROOM_MAX, SCHEDULE_NOTE_MAX, SCHEDULE_MAX_CHANGES_PER_SAVE, ROOM_REPORT_MAX_DAYS,
 } from '~/data/schemas/courseScheduleSchema'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -15,6 +15,16 @@ const isRealDate = (s) => {
   const [y, m, d] = s.split('-').map(Number)
   const t = new Date(Date.UTC(y, m - 1, d))
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+
+// body: { from, to } ('YYYY-MM-DD', gồm cả hai đầu) -> { from, to }; sai định dạng / đảo ngược / quá ROOM_REPORT_MAX_DAYS ngày thì báo lỗi
+export const parseDateRange = (body) => {
+  const from = String(body?.from ?? '')
+  const to = String(body?.to ?? '')
+  if (!isRealDate(from) || !isRealDate(to) || from > to) throw bad('INVALID_RANGE')
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1
+  if (days > ROOM_REPORT_MAX_DAYS) throw bad('RANGE_TOO_LARGE')
+  return { from, to }
 }
 
 // Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD)

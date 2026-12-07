@@ -334,7 +334,7 @@ import { EXAM_LIST_MAX_GROUPS, examListFileName } from '~/data/transformers/exam
 import { courseToEditForm, courseRatesText, courseDefaultRate } from '~/data/transformers/courseTransformer'
 import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
 import {
-  courseNamePlan, previewCourseName, quarterRange, rateHint, isProgramNaming, knownPrograms, resolveProgram
+  courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram
 } from '~/data/transformers/courseRules'
 
 definePageMeta({ title: 'Create Course — Academic Admin' })
@@ -563,16 +563,11 @@ async function loadCourses() {
 // Đổi domain, hoặc chuyển giữa "không tìm" và "đang tìm" thì tải lại (gõ thêm chữ khi đang tìm không gọi lại server)
 watch([domain, hasFilter], loadCourses, { immediate: true })
 
-// Khóa thuộc quý: khoảng ngày của khóa giao với khoảng ngày của quý
-const inQuarter = (c, quarter) => {
-  const { start, end } = quarterRange(quarter)
-  return !!c.startDate && !!c.endDate && c.startDate <= end && c.endDate >= start
-}
 const visibleCourses = computed(() => {
   const q = (search.value || '').trim().toLowerCase()
   return courses.value.filter(c =>
     (!q || `${c.courseName} ${c.subject} ${c.pic}`.toLowerCase().includes(q)) &&
-    (!searchQuarter.value || inQuarter(c, searchQuarter.value))
+    (!searchQuarter.value || courseInQuarter(c, searchQuarter.value))
   )
 })
 

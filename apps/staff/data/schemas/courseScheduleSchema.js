@@ -2,12 +2,13 @@
 // File này dùng cả ở trình duyệt lẫn server nên không import gì từ Vue/Nuxt.
 
 export const COURSE_SCHEDULE_MENU_KEY = 'academic-course-schedule' // khớp key trong config/menu.js
-export const COURSE_SCHEDULE_BUTTONS = { SAVE: 'save' }
+export const COURSE_SCHEDULE_BUTTONS = { SAVE: 'save', ROOM_REPORT: 'room_report' }
 
 // Giới hạn dữ liệu (server kiểm tra lại các giới hạn này)
 export const SCHEDULE_ROOM_MAX = 50
 export const SCHEDULE_NOTE_MAX = 500
 export const SCHEDULE_MAX_CHANGES_PER_SAVE = 400
+export const ROOM_REPORT_MAX_DAYS = 366 // khoảng ngày tối đa của báo cáo đăng ký phòng (server kiểm tra lại)
 
 // Thứ trong tuần theo thứ tự hiển thị (Thứ hai trước). `day` = Date.getUTCDay() (0 = Chủ nhật)
 export const WEEKDAYS = [

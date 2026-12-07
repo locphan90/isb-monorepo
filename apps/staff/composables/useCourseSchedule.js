@@ -17,5 +17,17 @@ export const useCourseSchedule = () => {
     fetchCourses: (includePast) => wrap(() => repo.getCourses(includePast)),
     fetchSchedule: (course) => wrap(() => repo.getSchedule(course)),
     saveSchedule: (payload) => wrap(() => repo.save(payload)),
+    // Tải file Excel đăng ký phòng học trong khoảng ngày; tên file do trình duyệt đặt
+    downloadRoomReport: async (from, to, fileName) => {
+      const blob = await wrap(() => repo.roomReport(from, to))
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    },
   }
 }

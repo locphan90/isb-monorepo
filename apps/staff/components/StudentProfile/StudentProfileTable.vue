@@ -32,19 +32,25 @@
           <td v-if="canField(menuKey, 'objProfile')">{{ s.obj_json?.objProfile?.Klass }}</td>
           <td v-for="g in booleanGroups" :key="g.key">{{ completedCount(s, g) }}</td>
           <td v-if="menuActions.length" class="actions-cell" @click.stop>
-            <PermBtn
-              v-for="a in actionsFor(s)"
-              :key="a.key"
-              :menu-key="menuKey"
-              :btn-key="a.key"
-              :label="a.label"
-              icon
-              size="small"
-              variant="text"
-              @click="openAction(a, s)"
-            >
-              <AppIcon :name="a.icon" :size="18" />
-            </PermBtn>
+            <!-- Rê chuột vào icon hiện tên action (giống cột thao tác ở Course-Create). Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
+            <v-tooltip v-for="a in actionsFor(s)" :key="a.key" :text="a.label" location="top">
+              <template #activator="{ props: tip }">
+                <span v-bind="tip" class="d-inline-block">
+                  <PermBtn
+                    :menu-key="menuKey"
+                    :btn-key="a.key"
+                    :label="a.label"
+                    :aria-label="a.label"
+                    icon
+                    size="small"
+                    variant="text"
+                    @click="openAction(a, s)"
+                  >
+                    <AppIcon :name="a.icon" :size="18" />
+                  </PermBtn>
+                </span>
+              </template>
+            </v-tooltip>
           </td>
         </tr>
       </tbody>

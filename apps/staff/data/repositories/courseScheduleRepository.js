@@ -14,4 +14,9 @@ export const courseScheduleRepository = {
   async save(payload) {
     return await $fetch('/api/course-schedule/save', { method: 'POST', body: payload })
   },
+
+  // Báo cáo đăng ký phòng của mọi khóa trong khoảng ngày (from, to = 'YYYY-MM-DD') -> Blob .xlsx
+  async roomReport(from, to) {
+    return await $fetch('/api/course-schedule/room-report', { method: 'POST', body: { from, to }, responseType: 'blob' })
+  },
 }
