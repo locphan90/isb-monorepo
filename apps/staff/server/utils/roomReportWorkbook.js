@@ -1,6 +1,7 @@
 // Dựng file Excel "Room booking" (Course Schedule > Room booking report): mỗi dòng là một buổi học có phòng.
-// Cột: No., Date, Room, Class, Lecturer, Time. Sắp theo ngày, phòng, giờ bắt đầu.
-// Dùng exceljs giống examListWorkbook (giữ viền, font, khổ giấy).
+// Cột (theo mẫu đăng ký phòng): Room, Booking Date, From, To, Booker, Phone, Email, Host, Title, Description.
+// Booker / Phone / Email do người xuất điền ở hộp thoại; Host = giảng viên; Title = ghi chú của buổi học (note);
+// Description = số học viên của khóa. Sắp theo ngày, phòng, giờ bắt đầu.
 import ExcelJS from 'exceljs'
 
 const THIN = { style: 'thin' }
@@ -8,12 +9,16 @@ const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN }
 const font = (extra = {}) => ({ name: 'Calibri', size: 11, ...extra })
 
 const COLUMNS = [
-  { header: 'No.', width: 6, align: 'center' },
-  { header: 'Date', width: 13, align: 'center' },
-  { header: 'Room', width: 14, align: 'center' },
-  { header: 'Class', width: 34, align: 'left' },
-  { header: 'Lecturer', width: 30, align: 'left' },
-  { header: 'Time', width: 15, align: 'center' },
+  { header: 'Room', width: 10, align: 'left' },
+  { header: 'Booking Date', width: 14, align: 'right' },
+  { header: 'From', width: 8, align: 'right' },
+  { header: 'To', width: 8, align: 'right' },
+  { header: 'Booker', width: 18, align: 'left' },
+  { header: 'Phone', width: 14, align: 'left' },
+  { header: 'Email', width: 28, align: 'left' },
+  { header: 'Host', width: 26, align: 'left' },
+  { header: 'Title', width: 30, align: 'left' },
+  { header: 'Description', width: 16, align: 'left' },
 ]
 
 // 'YYYY-MM-DD' -> Date (UTC) để Excel hiện đúng ngày, không lệch múi giờ
@@ -21,18 +26,23 @@ const toExcelDate = (s) => {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d))
 }
-const ddmmyyyy = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`
 
 // start_time / end_time từ DB có thể là 'HH:MM:SS' -> 'HH:MM'
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
-export const timeText = (start, end) => {
-  const s = hhmm(start)
-  const e = hhmm(end)
-  if (!s) return ''
-  return e ? `${s} - ${e}` : s
+
+// 'HH:MM' -> số ngày trong Excel (0.375 = 9:00) để ô là giờ thật, hiện 'h:mm'; rỗng thì để trống
+export const toExcelTime = (t) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''))
+  return m ? (Number(m[1]) * 60 + Number(m[2])) / 1440 : null
 }
 
-// rows: [{ date, start, end, room, className, lecturer }] (đã lọc, chưa cần sắp)
+// Tên giảng viên trên mẫu có tiền tố "GV. " (không thêm hai lần nếu tên đã có)
+export const hostText = (name) => {
+  const n = String(name || '').trim().replace(/^GV\.?\s+/i, '')
+  return n ? `GV. ${n}` : ''
+}
+
+// rows: [{ date, start, end, room, className, lecturer, title, description }] (đã lọc, chưa cần sắp)
 export const sortRoomRows = (rows) =>
   [...rows].sort((a, b) =>
     a.date.localeCompare(b.date) ||
@@ -42,46 +52,50 @@ export const sortRoomRows = (rows) =>
 
 export const roomReportFileName = (from, to) => `Room_Booking_${from.replaceAll('-', '')}_${to.replaceAll('-', '')}.xlsx`
 
-// -> Buffer (nội dung file .xlsx)
-export const buildRoomReportWorkbook = async ({ from, to, rows }) => {
+// booker: { booker, phone, email } điền chung cho mọi dòng. -> Buffer (nội dung file .xlsx)
+export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
   const wb = new ExcelJS.Workbook()
   wb.creator = 'ISB'
   wb.created = new Date()
   const ws = wb.addWorksheet('Room booking')
   ws.columns = COLUMNS.map((c) => ({ width: c.width }))
 
-  ws.mergeCells('A1:F1')
-  ws.getCell('A1').value = 'ROOM BOOKING LIST'
-  ws.getCell('A1').font = font({ size: 16, bold: true })
-  ws.getCell('A1').alignment = { horizontal: 'center' }
-  ws.mergeCells('A2:F2')
-  ws.getCell('A2').value = `From ${ddmmyyyy(from)} to ${ddmmyyyy(to)}`
-  ws.getCell('A2').font = font({ size: 12, italic: true })
-  ws.getCell('A2').alignment = { horizontal: 'center' }
-
-  const HEAD = 4
+  const HEAD = 1
   const head = ws.getRow(HEAD)
   COLUMNS.forEach((c, i) => {
     const cell = head.getCell(i + 1)
     cell.value = c.header
     cell.font = font({ bold: true })
-    cell.alignment = { horizontal: 'center', vertical: 'middle' }
+    cell.alignment = { horizontal: 'left', vertical: 'middle' }
     cell.border = BORDER
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F3F3' } }
   })
-  head.height = 22
 
+  const email = String(booker.email || '').trim()
   sortRoomRows(rows).forEach((r, i) => {
     const row = ws.getRow(HEAD + 1 + i)
-    const values = [i + 1, toExcelDate(r.date), r.room, r.className, r.lecturer, timeText(r.start, r.end)]
+    const values = [
+      r.room,
+      toExcelDate(r.date),
+      toExcelTime(r.start),
+      toExcelTime(r.end),
+      String(booker.booker || '').trim(),
+      String(booker.phone || '').trim(), // chuỗi để giữ số 0 đầu
+      email ? { text: email, hyperlink: `mailto:${email}` } : '',
+      hostText(r.lecturer),
+      r.title,
+      r.description,
+    ]
     values.forEach((v, j) => {
       const cell = row.getCell(j + 1)
       cell.value = v
-      cell.font = font()
+      cell.font = font(j === 6 && email ? { color: { argb: 'FF1155CC' }, underline: true } : {})
       cell.border = BORDER
       cell.alignment = { horizontal: COLUMNS[j].align, vertical: 'middle' }
     })
     row.getCell(2).numFmt = 'dd/mm/yyyy'
+    row.getCell(3).numFmt = 'h:mm'
+    row.getCell(4).numFmt = 'h:mm'
   })
 
   ws.views = [{ state: 'frozen', ySplit: HEAD }]

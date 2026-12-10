@@ -16,8 +16,9 @@
 //   prepare     (tùy chọn) async ({ event, email, domains, access }, params) => ({ vars }): kiểm tra quyền dữ liệu
 //               (vd khóa có thuộc domain của user không), trả vars để thay vào {token} của văn bản mặc định
 //   sort        (tùy chọn) (rows) => rows: sắp xếp lại bằng JS (vd sắp theo tên tiếng Việt)
-//   layout      { fileName, header: [7 ô], footer: { left: [3], right: [3], gapMm, gapAfter } } — giá trị MẶC ĐỊNH,
-//               người dùng vẫn sửa được trước khi xuất. Token: {today} {today_vn} và các vars của prepare.
+//   style       (tùy chọn) { headFill: '#rrggbb', headText: '#rrggbb' }: màu hàng tiêu đề cột của bảng
+//   layout      { fileName, header: [7 ô; mỗi ô có thể thêm right / rightAlign / spaceBefore], footer: { left: [3], right: [3], gapMm, gapAfter } } — giá trị MẶC ĐỊNH,
+//               người dùng vẫn sửa được trước khi xuất. Token: {today} {today_vn} {today_en} và các vars của prepare.
 import { courseStudents } from './courseStudents'
 import { courseGrades } from './courseGrades'
 import { studentGrades } from './studentGrades'

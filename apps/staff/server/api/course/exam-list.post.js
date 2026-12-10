@@ -7,26 +7,9 @@ import { EXAM_LIST_MAX_GROUPS, buildExamListModel, sortStudentsForExam } from '~
 import { courseStudents } from '../../utils/reports/courseStudents'
 import { loadActiveCourse, assertCourseInDomain } from '../../utils/courseSchedule'
 import { buildExamListWorkbook } from '../../utils/examListWorkbook'
+import { loadCourseSubjectName } from '../../utils/courseSubject'
 
 const bad = (code) => createError({ statusCode: 400, statusMessage: code })
-
-// Tên môn đầy đủ (tbl_subject.obj_json.SubjName) theo mã môn là phần đầu của tên khóa; không có thì dùng cột subject của khóa
-const loadSubjectName = async (event, course, domains) => {
-  if (domains?.length) {
-    const { data, error } = await useSupabaseAdmin(event)
-      .from('tbl_subject')
-      .select('subj_code, obj_json')
-      .in('domain', domains)
-    if (error) {
-      console.error('[exam-list] subject query failed:', error.message)
-      throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
-    }
-    const row = (data || []).find((r) => r.subj_code && String(course.courseName || '').startsWith(`${r.subj_code}_Q`))
-    const name = String(row?.obj_json?.SubjName || '').trim()
-    if (name) return name
-  }
-  return course.subject || ''
-}
 
 export default defineEventHandler(async (event) => {
   const access = await requireAdminAccess(event, COURSE_MENU_KEY, COURSE_BUTTONS.EXAM_LIST)
@@ -46,7 +29,7 @@ export default defineEventHandler(async (event) => {
 
   const model = buildExamListModel({
     courseName: course.courseName,
-    subjectName: await loadSubjectName(event, course, domains),
+    subjectName: await loadCourseSubjectName(event, course, domains, 'exam-list'),
     students: sortStudentsForExam(rows),
     groupCount: groupsRaw,
   })

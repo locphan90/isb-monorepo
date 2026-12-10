@@ -4,7 +4,7 @@
 // tự kiểm quyền bằng `authorize(event, params)`. SQL luôn do server định nghĩa (server/utils/reports).
 import { getReportDef } from '../../utils/reports'
 import {
-  renderTokens, vnDateText, dmyDate, normalizeHeader, normalizeFooter,
+  renderTokens, vnDateText, enDateText, dmyDate, normalizeHeader, normalizeFooter,
 } from '~/data/transformers/reportModel'
 
 export default defineEventHandler(async (event) => {
@@ -20,9 +20,9 @@ export default defineEventHandler(async (event) => {
   const prepared = def.prepare ? await def.prepare({ event, email: access.email, domains, access }, params) : {}
   const { rows, truncated } = await runReportQuery(event, def, params)
 
-  // Văn bản mặc định: thay {today}, {today_vn} và các biến của báo cáo (vd {course_name})
+  // Văn bản mặc định: thay {today}, {today_vn}, {today_en} và các biến của báo cáo (vd {course_name})
   const today = todayVN()
-  const vars = { today: dmyDate(today), today_vn: vnDateText(today), ...(prepared?.vars || {}) }
+  const vars = { today: dmyDate(today), today_vn: vnDateText(today), today_en: enDateText(today), ...(prepared?.vars || {}) }
   const t = (text) => renderTokens(text, vars)
   const layout = def.layout || {}
   const side = (cells) => (cells || []).map((c) => ({ ...c, text: t(c.text) }))
@@ -36,9 +36,10 @@ export default defineEventHandler(async (event) => {
       indexLabel: def.indexLabel || 'STT',
       totalLabel: def.totalLabel || '',
       orientation: def.orientation || 'portrait',
+      style: def.style || null, // màu hàng tiêu đề cột { headFill, headText } (tùy chọn)
     },
     defaults: {
-      header: normalizeHeader((layout.header || []).map((l) => ({ ...l, text: t(l.text) }))),
+      header: normalizeHeader((layout.header || []).map((l) => ({ ...l, text: t(l.text), right: t(l.right) }))),
       footer: normalizeFooter({ ...layout.footer, left: side(layout.footer?.left), right: side(layout.footer?.right) }),
       fileName: t(layout.fileName || def.key),
     },

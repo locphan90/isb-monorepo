@@ -3,6 +3,7 @@
 import { STATUS } from '#core/data/schemas/recordStatus'
 import {
   SCHEDULE_ROOM_MAX, SCHEDULE_NOTE_MAX, SCHEDULE_MAX_CHANGES_PER_SAVE, ROOM_REPORT_MAX_DAYS,
+  BOOKER_NAME_MAX, BOOKER_PHONE_MAX, BOOKER_EMAIL_MAX,
 } from '~/data/schemas/courseScheduleSchema'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -25,6 +26,17 @@ export const parseDateRange = (body) => {
   const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1
   if (days > ROOM_REPORT_MAX_DAYS) throw bad('RANGE_TOO_LARGE')
   return { from, to }
+}
+
+// body: { booker, phone, email } điền vào báo cáo đăng ký phòng -> chuỗi đã cắt khoảng trắng.
+// Phone có thể để trống; Email nếu có phải đúng dạng; quá giới hạn độ dài thì báo lỗi INVALID_BOOKER
+export const parseBooker = (body) => {
+  const booker = String(body?.booker ?? '').trim()
+  const phone = String(body?.phone ?? '').trim()
+  const email = String(body?.email ?? '').trim()
+  if (booker.length > BOOKER_NAME_MAX || phone.length > BOOKER_PHONE_MAX || email.length > BOOKER_EMAIL_MAX) throw bad('INVALID_BOOKER')
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('INVALID_BOOKER')
+  return { booker, phone, email }
 }
 
 // Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD)

@@ -21,14 +21,22 @@ export const vnDateText = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
   return m ? `ngày ${Number(m[3])} tháng ${Number(m[2])} năm ${m[1]}` : ''
 }
+// '2026-12-10' -> '10 December 2026'
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const enDateText = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
+  return m ? `${Number(m[3])} ${EN_MONTHS[Number(m[2]) - 1]} ${m[1]}` : ''
+}
 // '2026-02-01' -> '01/02/2026'
 export const dmyDate = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
   return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso ?? '')
 }
 
-// ── Ô đầu báo cáo: đúng REPORT_HEADER_SLOTS dòng { text, align, bold, size } ───────────────────
-export const emptyHeaderLine = () => ({ text: '', align: 'left', bold: false, size: 10 })
+// ── Ô đầu báo cáo: đúng REPORT_HEADER_SLOTS dòng { text, align, bold, size, right, rightAlign, spaceBefore } ──
+// right (tùy chọn): chữ ở nửa phải của cùng dòng (dòng hai cột, vd tên trường | quốc hiệu); khi có right thì text nằm nửa trái.
+// rightAlign: 'center' = giữa nửa phải, 'left' = bắt đầu ở khoảng 70% bề rộng, 'right' = sát lề phải. spaceBefore: khoảng cách phía trên dòng (mm).
+export const emptyHeaderLine = () => ({ text: '', align: 'left', bold: false, size: 10, right: '', rightAlign: 'left', spaceBefore: 0 })
 
 export const normalizeHeader = (lines) => {
   const src = Array.isArray(lines) ? lines : []
@@ -39,9 +47,18 @@ export const normalizeHeader = (lines) => {
       align: REPORT_ALIGNS.includes(l.align) ? l.align : 'left',
       bold: l.bold === true,
       size: clampNum(l.size, 7, 20, 10),
+      right: clampText(l.right),
+      rightAlign: REPORT_ALIGNS.includes(l.rightAlign) ? l.rightAlign : 'left',
+      spaceBefore: clampNum(l.spaceBefore, 0, 30, 0),
     }
   })
 }
+
+// ── Kiểu bảng (tùy chọn): màu nền / màu chữ của hàng tiêu đề cột, dạng '#rrggbb'. null = kiểu mặc định ──────────
+const HEX = /^#[0-9a-f]{6}$/i
+export const normalizeStyle = (s) => (s
+  ? { headFill: HEX.test(String(s.headFill)) ? s.headFill : '#e2e8f0', headText: HEX.test(String(s.headText)) ? s.headText : '#141414' }
+  : null)
 
 // ── Ô chữ ký cuối báo cáo: { left: [3], right: [3], gapMm, gapAfter } ───────────────────────────
 // gapAfter: chỗ trống để ký nằm SAU dòng thứ mấy (1..3, mặc định 3 = sau dòng cuối, ví dụ sau chức danh "Giám đốc")
@@ -110,7 +127,7 @@ export const safeFileName = (name, fallback = 'report') => {
 }
 
 // ── Model dùng chung cho màn hình xem và PDF ───────────────────────────────────────────────────
-// input: { columns?, rows, showIndex?, indexLabel?, header, footer, orientation, fileName, totalLabel?, truncated? }
+// input: { columns?, rows, showIndex?, indexLabel?, header, footer, orientation, fileName, totalLabel?, style?, truncated? }
 export const buildReportModel = (input) => {
   const rows = Array.isArray(input.rows) ? input.rows : []
   const cols = (input.columns?.length ? input.columns : deriveColumns(rows)).map(normalizeColumn)
@@ -126,7 +143,7 @@ export const buildReportModel = (input) => {
     ...cols.map((c) => formatCell(r?.[c.key], c.type)),
   ])
 
-  const header = normalizeHeader(input.header).filter((l) => l.text.trim() !== '')
+  const header = normalizeHeader(input.header).filter((l) => l.text.trim() !== '' || l.right.trim() !== '')
   const footerFull = normalizeFooter(input.footer)
   const hasFooter = [...footerFull.left, ...footerFull.right].some((c) => c.text.trim() !== '')
 
@@ -137,6 +154,7 @@ export const buildReportModel = (input) => {
     body,
     total: input.totalLabel ? `${input.totalLabel}: ${rows.length}` : '',
     footer: hasFooter ? footerFull : null,
+    style: normalizeStyle(input.style),
     fileName: safeFileName(input.fileName),
     truncated: input.truncated === true,
   }

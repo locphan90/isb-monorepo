@@ -7,7 +7,7 @@ export const COURSE_TABLE = 'tbl_course'
 export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft delete (i_status = 0); quy ước chung: core/data/schemas/recordStatus.js
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
-export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list' } // nút phân quyền (PermBtn) của menu Create Course
+export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet' } // nút phân quyền (PermBtn) của menu Create Course
 
 export const COURSE_LECTURER_ROLES = ['Lecturer', 'Teaching assistant']
 

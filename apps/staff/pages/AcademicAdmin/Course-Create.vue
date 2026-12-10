@@ -16,10 +16,11 @@
   Bên dưới form là danh sách khóa của domain đang chọn: mặc định chỉ khóa chưa kết thúc. Có ô tìm theo chữ (course, subject, PIC) và ô Quarter
   để tìm theo quý; khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa chưa kết thúc.
   Mỗi dòng có nút icon Edit (PermBtn, nút `edit`; rê chuột hiện tên) để sửa hệ số, PIC và giảng viên của khóa. Tên khóa, môn, quý và Rate không sửa được.
-  Nút icon Students (PermBtn, nút `students`; rê chuột hiện tên) mở báo cáo dùng chung "course-students" (ReportViewer): xem danh sách sinh viên của khóa (tbl_grade) và xuất PDF.
+  Nút icon Students (PermBtn, nút `students`; rê chuột hiện tên) tải ngay file Excel danh sách sinh viên của khóa (tbl_grade), không hộp thoại; gọi /api/course/students-export.
   Nút icon Exam list (nút `exam_list`) mở hộp thoại chọn số nhóm (mặc định 2) rồi tải file Excel List for exam theo template (D1, D2... danh sách; S1, S2... bảng ký tên), gọi /api/course/exam-list.
-  Nút icon Grades (PermBtn, nút `grades`) mở báo cáo "course-grades": bảng điểm của khóa (tbl_grade) gồm MSSV, Klass, A1-A4, CourseTotal, Grade; xem và xuất PDF.
-  Thứ tự icon ở cột Actions: Edit, Students, Grades.
+  Nút icon Grades (PermBtn, nút `grades`) mở báo cáo "course-grades" theo mẫu ACADEMIC RECORD: No, Student ID, Full Name, DOB, Total (= A1+A2+A3+A4), Grade, Note; kèm môn, khóa, quý và giảng viên; xem và xuất PDF.
+  Nút icon MarkSheet (nút `mark_sheet`) tải ngay file Excel MarkSheet của khóa (không hộp thoại): Student ID, ID Stage 2 / A1-A4 / Grade để trống, Full Name, Class, Email, DOB, Company, Position lấy từ tbl_student.obj_json; gọi /api/course/mark-sheet.
+  Thứ tự icon ở cột Actions: Edit, Students, Grades, Exam list, MarkSheet.
   Dữ liệu đi qua /api/course/create (server kiểm tra quyền menu Create Course, domain và môn học).
 -->
 <template>
@@ -204,7 +205,9 @@
                         size="small"
                         variant="tonal"
                         aria-label="Students"
-                        @click="openStudents(c)"
+                        :loading="studentListLoadingId === c.id"
+                        :disabled="!!studentListLoadingId"
+                        @click="downloadStudentFile(c)"
                       ><AppIcon name="mdiAccountGroup" :size="18" /></PermBtn>
                     </span>
                   </template>
@@ -227,7 +230,7 @@
                 </v-tooltip>
                 <v-tooltip text="Exam list (Excel)" location="top">
                   <template #activator="{ props: tip }">
-                    <span v-bind="tip" class="d-inline-block">
+                    <span v-bind="tip" class="d-inline-block mr-1">
                       <PermBtn
                         :menu-key="COURSE_MENU_KEY"
                         :btn-key="COURSE_BUTTONS.EXAM_LIST"
@@ -238,6 +241,24 @@
                         aria-label="Exam list"
                         @click="openExamList(c)"
                       ><AppIcon name="mdiFileExcelOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="MarkSheet (Excel)" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.MARK_SHEET"
+                        label="MarkSheet"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="MarkSheet"
+                        :loading="markSheetLoadingId === c.id"
+                        :disabled="!!markSheetLoadingId"
+                        @click="downloadMarkSheetFile(c)"
+                      ><AppIcon name="mdiFileTableOutline" :size="18" /></PermBtn>
                     </span>
                   </template>
                 </v-tooltip>
@@ -287,14 +308,6 @@
       </v-card>
     </v-dialog>
 
-    <!-- ── Danh sách sinh viên của khóa (báo cáo dùng chung, xem + xuất PDF) ── -->
-    <ReportViewer
-      v-model="studentsOpen"
-      report-key="course-students"
-      :params="{ course_id: studentsCourse?.id }"
-      :title="`Students — ${studentsCourse?.courseName || ''}`"
-    />
-
     <!-- ── Exam list của khóa: chọn số nhóm rồi tải file Excel theo template ── -->
     <v-dialog v-model="examOpen" max-width="420" persistent>
       <v-card class="native-fields">
@@ -331,6 +344,8 @@
 <script setup>
 import { COURSE_MENU_KEY, COURSE_BUTTONS, emptyCourseForm } from '~/data/schemas/courseSchema'
 import { EXAM_LIST_MAX_GROUPS, examListFileName } from '~/data/transformers/examListModel'
+import { markSheetFileName } from '~/data/transformers/markSheetModel'
+import { studentListFileName } from '~/data/transformers/studentListModel'
 import { courseToEditForm, courseRatesText, courseDefaultRate } from '~/data/transformers/courseTransformer'
 import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
 import {
@@ -491,16 +506,22 @@ onMounted(async () => {
   }
 })
 
-// ── Danh sách sinh viên của khóa (nút Students) ─────────────────────────────
-const studentsOpen = ref(false)
-const studentsCourse = ref(null)
-const openStudents = (c) => {
-  studentsCourse.value = c
-  studentsOpen.value = true
+// ── Danh sách sinh viên của khóa (nút Students): tải thẳng file Excel, mỗi lần một khóa ─────────
+const studentListLoadingId = ref(0)
+const downloadStudentFile = async (c) => {
+  if (studentListLoadingId.value) return
+  studentListLoadingId.value = c.id
+  try {
+    await downloadStudentList(c.id, studentListFileName(c.courseName))
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to create the student list.', color: 'error' })
+  } finally {
+    studentListLoadingId.value = 0
+  }
 }
 
 // ── Exam list của khóa (nút Exam list): file Excel theo template, chia sinh viên thành các nhóm ─────────
-const { downloadExamList } = useReport()
+const { downloadExamList, downloadMarkSheet, downloadStudentList } = useReport()
 const examOpen = ref(false)
 const examCourse = ref(null)
 const examGroups = ref(2)
@@ -523,6 +544,20 @@ const downloadExam = async () => {
     snackbar.trigger({ message: e.message || 'Failed to create the exam list.', color: 'error' })
   } finally {
     examLoading.value = false
+  }
+}
+
+// ── MarkSheet của khóa (nút MarkSheet): tải thẳng file Excel, mỗi lần một khóa ─────────
+const markSheetLoadingId = ref(0)
+const downloadMarkSheetFile = async (c) => {
+  if (markSheetLoadingId.value) return
+  markSheetLoadingId.value = c.id
+  try {
+    await downloadMarkSheet(c.id, markSheetFileName(c.courseName))
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to create the MarkSheet.', color: 'error' })
+  } finally {
+    markSheetLoadingId.value = 0
   }
 }
 

@@ -18,8 +18,8 @@ export const useCourseSchedule = () => {
     fetchSchedule: (course) => wrap(() => repo.getSchedule(course)),
     saveSchedule: (payload) => wrap(() => repo.save(payload)),
     // Tải file Excel đăng ký phòng học trong khoảng ngày; tên file do trình duyệt đặt
-    downloadRoomReport: async (from, to, fileName) => {
-      const blob = await wrap(() => repo.roomReport(from, to))
+    downloadRoomReport: async (from, to, fileName, booker = {}) => {
+      const blob = await wrap(() => repo.roomReport(from, to, booker))
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url

@@ -8,6 +8,9 @@ export const COURSE_SCHEDULE_BUTTONS = { SAVE: 'save', ROOM_REPORT: 'room_report
 export const SCHEDULE_ROOM_MAX = 50
 export const SCHEDULE_NOTE_MAX = 500
 export const SCHEDULE_MAX_CHANGES_PER_SAVE = 400
+export const BOOKER_NAME_MAX = 100
+export const BOOKER_PHONE_MAX = 30
+export const BOOKER_EMAIL_MAX = 150
 export const ROOM_REPORT_MAX_DAYS = 366 // khoảng ngày tối đa của báo cáo đăng ký phòng (server kiểm tra lại)
 
 // Thứ trong tuần theo thứ tự hiển thị (Thứ hai trước). `day` = Date.getUTCDay() (0 = Chủ nhật)

@@ -11,6 +11,7 @@ const PT_TO_MM = 0.3528
 const MARGIN = 15       // lề trang (mm)
 const LINE_GAP = 1.35   // hệ số giãn dòng
 const SIGN_LINE_MM = 5  // chiều cao một dòng ở khối chữ ký
+const HEADER_RIGHT_START = 0.7 // ô đầu hai cột: chữ nửa phải căn trái bắt đầu ở 70% bề rộng bảng
 
 export const registerReportFonts = (doc, regularBase64, boldBase64) => {
   doc.addFileToVFS('NotoSans-Regular.ttf', regularBase64)
@@ -20,6 +21,7 @@ export const registerReportFonts = (doc, regularBase64, boldBase64) => {
 }
 
 const lineHeight = (sizePt) => sizePt * PT_TO_MM * LINE_GAP
+const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
 // Vẽ báo cáo lên `doc` (jsPDF đã đăng ký font). Trả về doc.
 export const buildReportPdf = (doc, autoTable, model) => {
@@ -28,14 +30,27 @@ export const buildReportPdf = (doc, autoTable, model) => {
   const usableW = pageW - MARGIN * 2
   let y = MARGIN
 
-  // ── 1. Ô đầu báo cáo ──
+  // ── 1. Ô đầu báo cáo (dòng có `right` chia hai cột: trái = nửa trang trái, phải = theo rightAlign) ──
   for (const line of model.header) {
+    y += line.spaceBefore || 0
     doc.setFont(FONT, line.bold ? 'bold' : 'normal')
     doc.setFontSize(line.size)
     doc.setTextColor(0)
-    const x = line.align === 'center' ? pageW / 2 : line.align === 'right' ? pageW - MARGIN : MARGIN
-    for (const part of doc.splitTextToSize(line.text, usableW)) {
-      doc.text(part, x, y + line.size * PT_TO_MM, { align: line.align })
+    const two = !!line.right
+    const leftParts = line.text ? doc.splitTextToSize(line.text, two ? usableW / 2 - 2 : usableW) : []
+    const leftX = !two
+      ? (line.align === 'center' ? pageW / 2 : line.align === 'right' ? pageW - MARGIN : MARGIN)
+      : (line.align === 'center' ? MARGIN + usableW * 0.25 : line.align === 'right' ? MARGIN + usableW / 2 - 2 : MARGIN)
+    const rightX = line.rightAlign === 'center' ? MARGIN + usableW * 0.75
+      : line.rightAlign === 'right' ? pageW - MARGIN
+        : MARGIN + usableW * HEADER_RIGHT_START
+    const rightW = line.rightAlign === 'left' ? usableW * (1 - HEADER_RIGHT_START) : usableW / 2 - 2
+    const rightParts = two ? doc.splitTextToSize(line.right, rightW) : []
+    const n = Math.max(leftParts.length, rightParts.length)
+    for (let k = 0; k < n; k++) {
+      const base = y + line.size * PT_TO_MM
+      if (leftParts[k]) doc.text(leftParts[k], leftX, base, { align: two ? line.align : line.align })
+      if (rightParts[k]) doc.text(rightParts[k], rightX, base, { align: line.rightAlign })
       y += lineHeight(line.size)
     }
   }
@@ -61,7 +76,11 @@ export const buildReportPdf = (doc, autoTable, model) => {
       font: FONT, fontSize: tableFont, cellPadding: tableFont < 9 ? 1.2 : 1.8, textColor: 20,
       lineColor: [120, 120, 120], lineWidth: 0.2, overflow: 'linebreak', valign: 'middle',
     },
-    headStyles: { font: FONT, fontStyle: 'bold', fillColor: [226, 232, 240], textColor: 20, halign: 'center' },
+    headStyles: {
+      font: FONT, fontStyle: 'bold', halign: 'center',
+      fillColor: model.style ? hexToRgb(model.style.headFill) : [226, 232, 240],
+      textColor: model.style ? hexToRgb(model.style.headText) : 20,
+    },
     columnStyles,
     showHead: 'everyPage',
     rowPageBreak: 'avoid',

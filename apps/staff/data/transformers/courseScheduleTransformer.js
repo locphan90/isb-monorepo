@@ -121,6 +121,7 @@ const ERROR_MESSAGES = {
   SESSION_NOT_FOUND: 'A session was changed or removed by someone else. Reload the course and try again.',
   INVALID_RANGE: 'Please choose a valid From and To date (From must not be after To).',
   RANGE_TOO_LARGE: 'The date range is too long. Please choose a range of at most one year.',
+  INVALID_BOOKER: 'Please check the booker name, phone number and email.',
   NO_SESSIONS: 'No sessions with a room were found in this date range.',
   NO_CHANGES: 'There is nothing to save.',
   TOO_MANY_CHANGES: 'Too many changes at once. Please save in smaller parts.',

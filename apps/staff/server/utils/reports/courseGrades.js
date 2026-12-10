@@ -1,10 +1,23 @@
-// Báo cáo "Bảng điểm của một khóa" (nút Grades ở Academic Admin > Create Course).
-// Nguồn: tbl_grade (dòng đang dùng, i_status = 1, đúng course_id) nối tbl_student theo mssv để lấy Klass.
+// Báo cáo "Bảng điểm của một khóa" (nút Grades ở Academic Admin > Create Course), mẫu ACADEMIC RECORD:
+// No | Student ID | Full Name | DOB | Total | Grade | Note. Total = A1 + A2 + A3 + A4; Note để trống; sắp theo tên (như List for exam).
+// Dòng cuối: nơi/ngày lập, Lecturer và tên giảng viên của khóa.
+// Nguồn: tbl_grade (dòng đang dùng, i_status = 1, đúng course_id) nối tbl_student theo mssv để lấy họ tên và ngày sinh.
 // Cấu trúc obj_json của tbl_grade: { Q, Grade, objResult: { A1, A2, A3, A4, Mdl, Coef, MonRetake } }.
 import { COURSE_MENU_KEY, COURSE_BUTTONS } from '~/data/schemas/courseSchema'
-import { dmyDate } from '~/data/transformers/reportModel'
+import { sortStudentsForExam } from '~/data/transformers/examListModel'
+import { quarterOfDate } from '~/data/transformers/subjectTransformer'
 import { defineReport } from './defineReport'
 import { loadActiveCourse, assertCourseInDomain } from '../courseSchedule'
+import { loadCourseSubjectName } from '../courseSubject'
+
+// Ngày sinh trong DB ('YYYY-MM-DD...' hoặc 'DD/MM/YYYY') -> 'YYYY-MM-DD' như mẫu; không đọc được thì giữ nguyên
+const isoDob = (v) => {
+  const t = String(v ?? '').trim()
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t)
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : t
+}
 
 export const courseGrades = defineReport({
   key: 'course-grades',
@@ -15,20 +28,18 @@ export const courseGrades = defineReport({
 
   // Điểm A1..A4 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
   // CourseTotal = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô đều trống thì để trống).
-  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, Klass để trống.
+  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống.
   sql: `
     select
       g.mssv                                                     as mssv,
-      coalesce(nullif(btrim(s.obj_json->'objProfile'->>'Klass'), ''), '') as klass,
-      coalesce(nullif(btrim(s.obj_json->'objProfile'->>'FullName'), ''), '') as FullName,
-      n.a1                                                       as a1,
-      n.a2                                                       as a2,
-      n.a3                                                       as a3,
-      n.a4                                                       as a4,
+      coalesce(nullif(btrim(s.obj_json->'objProfile'->>'FullName'), ''),
+               nullif(btrim(s.obj_json->>'FullName'), ''), '')   as full_name,
+      s.obj_json->'objProfile'->>'DOB'                           as dob,
       case when n.a1 is null and n.a2 is null and n.a3 is null and n.a4 is null then null
            else coalesce(n.a1, 0) + coalesce(n.a2, 0) + coalesce(n.a3, 0) + coalesce(n.a4, 0)
       end                                                        as course_total,
-      coalesce(nullif(btrim(g.obj_json->>'Grade'), ''), '')      as grade
+      coalesce(nullif(btrim(g.obj_json->>'Grade'), ''), '')      as grade,
+      ''                                                         as note
     from public.tbl_grade g
     left join public.tbl_student s on s.mssv = g.mssv and coalesce(s.i_status, 1) <> 0
     cross join lateral (
@@ -44,49 +55,52 @@ export const courseGrades = defineReport({
   `,
 
   columns: [
-    { key: 'mssv',         label: 'MSSV',        weight: 1.3 },
-    { key: 'klass',        label: 'Klass',       weight: 1.8 },
-    { key: 'FullName',    label: 'Họ và tên',   weight: 2.0 },
-    { key: 'a1',           label: 'A1',          type: 'number', align: 'center', weight: 0.9 },
-    { key: 'a2',           label: 'A2',          type: 'number', align: 'center', weight: 0.9 },
-    { key: 'a3',           label: 'A3',          type: 'number', align: 'center', weight: 0.9 },
-    { key: 'a4',           label: 'A4',          type: 'number', align: 'center', weight: 0.9 },
-    { key: 'course_total', label: 'CourseTotal', type: 'number', align: 'center', weight: 1.3 },
-    { key: 'grade',        label: 'Grade',       align: 'center', weight: 0.9 },
+    { key: 'mssv',         label: 'Student ID', align: 'center', weight: 2.0 },
+    { key: 'full_name',    label: 'Full Name',  align: 'left',   weight: 3.85 },
+    { key: 'dob',          label: 'DOB',        align: 'center', weight: 1.65 },
+    { key: 'course_total', label: 'Total',      type: 'number', align: 'center', weight: 1.15 },
+    { key: 'grade',        label: 'Grade',      align: 'center', weight: 1.3 },
+    { key: 'note',         label: 'Note',       align: 'left',   weight: 2.35 },
   ],
   showIndex: true,
-  totalLabel: 'Tổng số sinh viên',
+  indexLabel: 'No',
   orientation: 'portrait',
+  style: { headFill: '#7f3030', headText: '#ffffff' }, // hàng tiêu đề cột màu đỏ đô, chữ trắng như mẫu
 
   // Khóa phải còn dùng và thuộc domain của user (tbl_course không có cột domain nên suy từ mã môn)
   prepare: async ({ event, domains }, params) => {
     const course = await loadActiveCourse(event, params.course_id)
     if (!course) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
     await assertCourseInDomain(event, course, domains)
+    // Người ký: giảng viên (role Lecturer) đầu tiên của khóa; khóa chưa có thì lấy người đầu tiên, không có ai thì để trống
+    const lecturer = course.lecturers.find((l) => l.role === 'Lecturer') || course.lecturers[0]
     return {
       vars: {
         course_name: course.courseName,
-        subject: course.subject,
-        start_date: dmyDate(course.startDate),
-        end_date: dmyDate(course.endDate),
+        subject_name: await loadCourseSubjectName(event, course, domains, 'course-grades'),
+        quarter: quarterOfDate(course.startDate),
+        lecturer_name: lecturer?.name || '',
       },
     }
   },
 
+  // Sắp theo tên rồi họ tên (cùng thứ tự với List for exam) và đổi ngày sinh sang YYYY-MM-DD
+  sort: (rows) => sortStudentsForExam(rows).map((r) => ({ ...r, dob: isoDob(r.dob) })),
+
   layout: {
-    fileName: 'BangDiem_{course_name}',
+    fileName: 'AcademicRecord_{course_name}',
+    // Dòng có `right` là dòng hai cột (trái | phải). Hai dòng cuối: Subject | Course và (trống) | Quarter.
     header: [
-      { text: 'ISB', align: 'left', bold: true, size: 11 },
-      { text: 'Địa chỉ: ', align: 'left', size: 10 },
-      { text: '', size: 10 },
-      { text: 'BẢNG ĐIỂM LỚP {course_name}', align: 'center', bold: true, size: 14 },
-      { text: 'Môn học: {subject}', align: 'center', size: 11 },
-      { text: 'Thời gian: {start_date} – {end_date}', align: 'center', size: 10 },
-      { text: '', size: 10 },
+      { text: 'UNIVERSITY OF ECONOMICS HO CHI MINH CITY', align: 'center', size: 9, right: 'THE SOCIALIST REPUBLIC OF VIETNAM', rightAlign: 'center' },
+      { text: 'ISB INTERNATIONAL EDUCATION INSTITUTE', align: 'center', size: 9, right: 'Independence - Freedom - Happiness', rightAlign: 'center' },
+      { text: 'ACADEMIC RECORD', align: 'center', size: 13, spaceBefore: 10 },
+      { text: 'Subject:    {subject_name}', align: 'left', size: 9, right: 'Course:      {course_name}', rightAlign: 'left', spaceBefore: 10 },
+      { text: '', size: 9, right: 'Quarter:    {quarter}', rightAlign: 'left' },
     ],
+    // Chỉ có khối bên trái: nơi/ngày lập, Lecturer, (chỗ ký), tên giảng viên
     footer: {
-      left:  [{ text: '' }, { text: 'Người lập biểu', bold: true }, { text: '(Ký, ghi rõ họ tên)' }],
-      right: [{ text: 'TP. HCM, {today_vn}' }, { text: 'Giám đốc', bold: true }, { text: '(Ký, ghi rõ họ tên)' }],
+      left:  [{ text: 'Ho Chi Minh City, {today_en}' }, { text: 'Lecturer' }, { text: '{lecturer_name}' }],
+      right: [{ text: '' }, { text: '' }, { text: '' }],
       gapMm: 25,
       gapAfter: 2,
     },

@@ -10,4 +10,14 @@ export const reportRepository = {
   async courseExamList(courseId, groups) {
     return await $fetch('/api/course/exam-list', { method: 'POST', body: { course_id: courseId, groups }, responseType: 'blob' })
   },
+
+  // File Excel "MarkSheet" của khóa (courseId) -> Blob .xlsx
+  async courseMarkSheet(courseId) {
+    return await $fetch('/api/course/mark-sheet', { method: 'POST', body: { course_id: courseId }, responseType: 'blob' })
+  },
+
+  // File Excel "Danh sách sinh viên" của khóa (courseId) -> Blob .xlsx
+  async courseStudentList(courseId) {
+    return await $fetch('/api/course/students-export', { method: 'POST', body: { course_id: courseId }, responseType: 'blob' })
+  },
 }

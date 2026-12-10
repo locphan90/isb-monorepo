@@ -5,7 +5,8 @@
   bấm từng ngày để thêm/sửa/xóa, rồi bấm Save một lần. Sửa lại một ngày về sau cũng làm ở đây.
   Dữ liệu lưu ở tbl_course_schedule qua /api/course-schedule (server kiểm tra quyền menu + nút Save).
   Danh sách khóa hiển thị và tìm giống Create Course: mặc định chỉ khóa còn hiệu lực (chưa kết thúc); có ô tìm theo chữ (course, subject)
-  và ô Quarter để tìm theo quý. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
+  và ô Quarter để tìm theo quý.
+  Room booking report: bấm Export Excel mở hộp thoại điền Booker / Phone / Email (Booker = tên user, Email = email đăng nhập, Phone để trống), rồi mới xuất file; To mặc định là ngày cuối của quý hiện tại. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
 -->
 <template>
   <div class="schedule-page">
@@ -63,10 +64,10 @@
             :btn-key="COURSE_SCHEDULE_BUTTONS.ROOM_REPORT"
             label="Room booking report"
             :loading="report.loading"
-            @click="downloadRoomReport"
+            @click="openReportDialog"
           >Export Excel</PermBtn>
         </div>
-        <div class="hint">Lists every saved session with a room, for all courses, in the date range (room, class, lecturer, date, time).</div>
+        <div class="hint">Lists every saved session with a room, for all courses, in the date range (room, date, time, booker, host, title, number of students).</div>
       </div>
 
       <div v-if="!selected" class="card empty">Select a course on the left to plan its schedule.</div>
@@ -189,6 +190,26 @@
     <!-- Gợi ý phòng đã dùng -->
     <datalist id="room-options"><option v-for="r in rooms" :key="r" :value="r" /></datalist>
 
+    <!-- Thông tin người đăng ký phòng cho báo cáo -->
+    <v-dialog class="edit-grid native-fields" v-model="report.dialog" max-width="480">
+      <v-card>
+        <v-card-title>Room booking report</v-card-title>
+        <v-card-text>
+          <div class="hint report-range">From {{ report.from }} to {{ report.to }}</div>
+          <div class="booker-fields">
+            <v-text-field v-model="report.booker" label="Booker" density="compact" :maxlength="BOOKER_NAME_MAX" />
+            <v-text-field v-model="report.phone" label="Phone" density="compact" :maxlength="BOOKER_PHONE_MAX" />
+            <v-text-field v-model="report.email" label="Email" density="compact" type="email" :maxlength="BOOKER_EMAIL_MAX" />
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="report.loading" @click="report.dialog = false">Cancel</v-btn>
+          <v-btn :loading="report.loading" @click="downloadRoomReport">Export</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Sửa các buổi của một ngày -->
     <v-dialog v-model="dayDialog" max-width="760">
       <v-card>
@@ -230,13 +251,14 @@
 <script setup>
 import {
   COURSE_SCHEDULE_MENU_KEY, COURSE_SCHEDULE_BUTTONS, WEEKDAYS, SCHEDULE_ROOM_MAX, SCHEDULE_NOTE_MAX,
+  BOOKER_NAME_MAX, BOOKER_PHONE_MAX, BOOKER_EMAIL_MAX,
 } from '~/data/schemas/courseScheduleSchema'
 import { formatDateLong } from '#core/data/transformers/scheduleDates'
 import {
   fromServerSession, newSession, sessionsForWeekdays, sortSessions, diffSchedule, validateSchedule, courseMatchesSubjects,
 } from '~/data/transformers/courseScheduleTransformer'
-import { buildQuarterOptions } from '~/data/transformers/subjectTransformer'
-import { courseInQuarter } from '~/data/transformers/courseRules'
+import { buildQuarterOptions, quarterOfDate } from '~/data/transformers/subjectTransformer'
+import { courseInQuarter, quarterRange } from '~/data/transformers/courseRules'
 
 definePageMeta({ title: 'Course Schedule — Academic Admin' })
 
@@ -393,16 +415,38 @@ async function reload() {
 }
 
 // ── báo cáo đăng ký phòng (Excel) ─────────────────────────────────────────────
-// Mặc định 7 ngày kể từ hôm nay; dữ liệu lấy từ các buổi đã lưu ở server
-const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
-const report = reactive({ from: today, to: addDays(today, 6), loading: false })
+// Mặc định From = hôm nay, To = ngày cuối của quý hiện tại (xác định theo ngày hôm nay, giờ Việt Nam; vd 09/12 -> 31/12)
+const report = reactive({
+  from: today,
+  to: quarterRange(quarterOfDate(today)).end,
+  loading: false,
+  dialog: false,
+  booker: '',
+  phone: '',
+  email: '',
+})
 
-async function downloadRoomReport() {
+// Bấm Export Excel: kiểm tra ngày rồi mở hộp thoại. Booker = tên user, Email = email đăng nhập (chỉ điền khi còn trống để giữ chỗ đã sửa)
+function openReportDialog() {
   if (!report.from || !report.to) return notify('Please choose both From and To dates.', 'warning')
   if (report.from > report.to) return notify('From date must not be after To date.', 'warning')
+  if (!report.booker) report.booker = user.value.name || ''
+  if (!report.email) report.email = user.value.email || ''
+  report.dialog = true
+}
+
+async function downloadRoomReport() {
+  const email = (report.email || '').trim()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return notify('Please enter a valid email.', 'warning')
   report.loading = true
   try {
-    await fetchRoomReport(report.from, report.to, `Room_Booking_${report.from.replaceAll('-', '')}_${report.to.replaceAll('-', '')}.xlsx`)
+    await fetchRoomReport(
+      report.from,
+      report.to,
+      `Room_Booking_${report.from.replaceAll('-', '')}_${report.to.replaceAll('-', '')}.xlsx`,
+      { booker: report.booker, phone: report.phone, email },
+    )
+    report.dialog = false
   } catch (e) {
     await fail(e, 'Failed to create the room booking report.')
   } finally {
@@ -558,6 +602,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
 /* báo cáo đăng ký phòng */
 .report-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .report-row .field { width: 170px; }
+
+/* hộp thoại báo cáo */
+.booker-fields { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 
 /* bảng các buổi */
 .table-wrap { overflow-x: auto; }

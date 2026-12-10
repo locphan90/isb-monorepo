@@ -1,8 +1,8 @@
 // Xuất Excel đăng ký phòng học (Academic Admin > Course Schedule > Room booking report).
-// body: { from, to } ('YYYY-MM-DD', gồm cả hai đầu, tối đa ROOM_REPORT_MAX_DAYS ngày).
-// Lấy mọi buổi có phòng của các khóa thuộc domain của user trong khoảng ngày; mỗi buổi một dòng: phòng, lớp (tên khóa), giảng viên, ngày, giờ.
+// body: { from, to, booker, phone, email } ('YYYY-MM-DD', gồm cả hai đầu, tối đa ROOM_REPORT_MAX_DAYS ngày; booker/phone/email điền chung cho mọi dòng).
+// Lấy mọi buổi có phòng của các khóa thuộc domain của user trong khoảng ngày; mỗi buổi một dòng theo mẫu: Room, Booking Date, From, To, Booker, Phone, Email, Host, Title (= note của buổi), Description (= số học viên của khóa).
 // Quyền: menu Course Schedule + nút room_report.
-import { STATUS } from '#core/data/schemas/recordStatus'
+import { STATUS, ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 import { COURSE_SCHEDULE_MENU_KEY, COURSE_SCHEDULE_BUTTONS } from '~/data/schemas/courseScheduleSchema'
 import { buildRoomReportWorkbook, roomReportFileName } from '../../utils/roomReportWorkbook'
 
@@ -12,10 +12,53 @@ const dbError = (what, error) => {
   return createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
 }
 
+// Map course_id -> số sinh viên (mssv khác nhau, còn dùng). Phân trang tbl_grade vì có thể hơn 1000 dòng.
+const countStudentsByCourse = async (db, courseIds) => {
+  const mssvByCourse = new Map() // course_id -> Set(mssv)
+  for (let i = 0; i < courseIds.length; i += 200) {
+    const ids = courseIds.slice(i, i + 200)
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await db
+        .from('tbl_grade')
+        .select('course_id, mssv')
+        .in('course_id', ids)
+        .or(ACTIVE_OR_NULL_FILTER)
+        .order('id')
+        .range(offset, offset + PAGE - 1)
+      if (error) throw dbError('grade', error)
+      for (const g of data || []) {
+        const id = Number(g.course_id)
+        if (!mssvByCourse.has(id)) mssvByCourse.set(id, new Set())
+        mssvByCourse.get(id).add(g.mssv)
+      }
+      if ((data || []).length < PAGE) break
+    }
+  }
+
+  // Bỏ sinh viên đã hủy (tbl_student.i_status = 0)
+  const allMssv = [...new Set([...mssvByCourse.values()].flatMap((set) => [...set]))]
+  const cancelled = new Set()
+  for (let i = 0; i < allMssv.length; i += 200) {
+    const { data, error } = await db
+      .from('tbl_student')
+      .select('mssv')
+      .in('mssv', allMssv.slice(i, i + 200))
+      .eq('i_status', STATUS.CANCELLED)
+    if (error) throw dbError('student', error)
+    for (const s of data || []) cancelled.add(s.mssv)
+  }
+
+  const out = new Map()
+  for (const [id, set] of mssvByCourse) out.set(id, [...set].filter((m) => !cancelled.has(m)).length)
+  return out
+}
+
 export default defineEventHandler(async (event) => {
   const access = await requireAdminAccess(event, COURSE_SCHEDULE_MENU_KEY, COURSE_SCHEDULE_BUTTONS.ROOM_REPORT)
   const domains = await accessDomains(event, access)
-  const { from, to } = parseDateRange(await readBody(event))
+  const body = await readBody(event)
+  const { from, to } = parseDateRange(body)
+  const booker = parseBooker(body)
 
   const db = useSupabaseAdmin(event)
 
@@ -24,7 +67,7 @@ export default defineEventHandler(async (event) => {
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await db
       .from('tbl_course_schedule')
-      .select('course_id, session_date, start_time, end_time, room, lecturer_email, lecturer_name')
+      .select('course_id, session_date, start_time, end_time, room, lecturer_email, lecturer_name, note')
       .eq('i_status', STATUS.ACTIVE)
       .gte('session_date', from)
       .lte('session_date', to)
@@ -53,6 +96,9 @@ export default defineEventHandler(async (event) => {
   }
   const subjectCodes = await loadDomainSubjectCodes(event, domains)
 
+  // Số học viên mỗi khóa: đếm mssv khác nhau trong tbl_grade (dòng đang dùng), chỉ tính sinh viên còn dùng — cùng cách với báo cáo "Students"
+  const studentCount = await countStudentsByCourse(db, courseIds)
+
   const rows = withRoom
     .filter((s) => courseInDomain(courseNames.get(Number(s.course_id)), subjectCodes))
     .map((s) => ({
@@ -62,10 +108,13 @@ export default defineEventHandler(async (event) => {
       room: String(s.room).trim(),
       className: courseNames.get(Number(s.course_id)),
       lecturer: s.lecturer_name || s.lecturer_email || '',
+      // Title lấy từ note của buổi; chưa có note thì dùng tên lớp để dòng không bị trống
+      title: String(s.note || '').trim() || courseNames.get(Number(s.course_id)),
+      description: `${studentCount.get(Number(s.course_id)) || 0} học viên`,
     }))
   if (!rows.length) throw createError({ statusCode: 400, statusMessage: 'NO_SESSIONS' })
 
-  const file = await buildRoomReportWorkbook({ from, to, rows })
+  const file = await buildRoomReportWorkbook({ rows, booker })
 
   setHeader(event, 'Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   setHeader(event, 'Content-Disposition', `attachment; filename="${roomReportFileName(from, to)}"`)

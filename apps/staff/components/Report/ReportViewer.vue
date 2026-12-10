@@ -36,6 +36,7 @@
               <v-text-field v-model="line.text" :label="`Line ${i + 1}`" density="compact" hide-details />
               <v-select v-model="line.align" :items="ALIGN_ITEMS" density="compact" hide-details class="rv-align" />
               <v-checkbox-btn v-model="line.bold" title="Bold" />
+              <v-text-field v-if="twoColumnHeader" v-model="line.right" :label="`Line ${i + 1} (right)`" density="compact" hide-details />
             </div>
 
             <h4>Signatures (bottom of report)</h4>
@@ -74,15 +75,30 @@
             <div class="paper">
               <template v-for="(line, i) in model.header" :key="`ph${i}`">
                 <div
+                  v-if="!line.right"
                   class="p-line"
-                  :style="{ textAlign: line.align, fontWeight: line.bold ? 700 : 400, fontSize: `${line.size}pt` }"
+                  :style="{ textAlign: line.align, fontWeight: line.bold ? 700 : 400, fontSize: `${line.size}pt`, marginTop: `${line.spaceBefore * 3.78}px` }"
                 >{{ line.text }}</div>
+                <div
+                  v-else
+                  class="p-line p-line-2"
+                  :style="{ fontWeight: line.bold ? 700 : 400, fontSize: `${line.size}pt`, marginTop: `${line.spaceBefore * 3.78}px` }"
+                >
+                  <div :style="{ textAlign: line.align }">{{ line.text }}</div>
+                  <div :style="{ textAlign: line.rightAlign, paddingLeft: line.rightAlign === 'left' ? '40%' : 0 }">{{ line.right }}</div>
+                </div>
               </template>
 
               <div class="table-wrap">
                 <table class="p-table">
                   <thead>
-                    <tr><th v-for="(c, i) in model.columns" :key="`c${i}`">{{ c.label }}</th></tr>
+                    <tr>
+                      <th
+                        v-for="(c, i) in model.columns"
+                        :key="`c${i}`"
+                        :style="model.style ? { background: model.style.headFill, color: model.style.headText } : null"
+                      >{{ c.label }}</th>
+                    </tr>
                   </thead>
                   <tbody>
                     <tr v-if="!model.body.length">
@@ -135,6 +151,8 @@ const ORIENTATION_ITEMS = [
 ]
 
 const result = ref(null)
+// Báo cáo có ô đầu hai cột (có dòng khai `right`) thì hiện thêm ô sửa chữ bên phải
+const twoColumnHeader = computed(() => !!result.value?.defaults?.header?.some((l) => l.right))
 const loading = ref(false)
 const loadError = ref('')
 const exporting = ref('') // '' | 'download' | 'open'
@@ -209,6 +227,7 @@ const exportPdf = async (mode) => {
 .rv-preview { overflow-x: auto; }
 .paper { background: #fff; box-shadow: 0 1px 6px rgba(15, 23, 42, 0.18); padding: 1.5rem 2rem; min-width: 640px; color: #000; }
 .p-line { line-height: 1.35; white-space: pre-wrap; }
+.p-line-2 { display: grid; grid-template-columns: 1fr 1fr; }
 .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
 .p-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .p-table th, .p-table td { border: 1px solid #777; padding: 4px 6px; vertical-align: middle; }
