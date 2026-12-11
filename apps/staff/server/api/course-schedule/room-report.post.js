@@ -1,9 +1,11 @@
 // Xuất Excel đăng ký phòng học (Academic Admin > Course Schedule > Room booking report).
-// body: { from, to, booker, phone, email } ('YYYY-MM-DD', gồm cả hai đầu, tối đa ROOM_REPORT_MAX_DAYS ngày; booker/phone/email điền chung cho mọi dòng).
-// Lấy mọi buổi có phòng của các khóa thuộc domain của user trong khoảng ngày; mỗi buổi một dòng theo mẫu: Room, Booking Date, From, To, Booker, Phone, Email, Host, Title (= note của buổi), Description (= số học viên của khóa).
+// body: { course_id, from, to, booker, phone, email } ('YYYY-MM-DD', gồm cả hai đầu, tối đa ROOM_REPORT_MAX_DAYS ngày; booker/phone/email điền chung cho mọi dòng).
+// Chỉ lấy khóa course_id (khóa đang chọn ở danh sách bên trái, phải thuộc domain của user): mọi buổi có phòng của khóa đó trong khoảng ngày; mỗi buổi một dòng theo mẫu: Room, Booking Date, From, To, Booker, Phone, Email, Host, Title (= note của buổi), Description (= số học viên của khóa).
 // Quyền: menu Course Schedule + nút room_report.
 import { STATUS, ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 import { COURSE_SCHEDULE_MENU_KEY, COURSE_SCHEDULE_BUTTONS } from '~/data/schemas/courseScheduleSchema'
+import { safeFileBase } from '~/data/transformers/markSheetModel'
+import { loadActiveCourse, assertCourseInDomain } from '../../utils/courseSchedule'
 import { buildRoomReportWorkbook, roomReportFileName } from '../../utils/roomReportWorkbook'
 
 const PAGE = 1000 // PostgREST mặc định chỉ trả tối đa 1000 dòng một lần
@@ -60,6 +62,12 @@ export default defineEventHandler(async (event) => {
   const { from, to } = parseDateRange(body)
   const booker = parseBooker(body)
 
+  const courseId = Number(body?.course_id)
+  if (!Number.isInteger(courseId) || courseId <= 0) throw createError({ statusCode: 400, statusMessage: 'INVALID_BODY' })
+  const course = await loadActiveCourse(event, courseId)
+  if (!course) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
+  await assertCourseInDomain(event, course, domains)
+
   const db = useSupabaseAdmin(event)
 
   // Các buổi trong khoảng ngày (phân trang vì có thể hơn 1000 buổi)
@@ -69,6 +77,7 @@ export default defineEventHandler(async (event) => {
       .from('tbl_course_schedule')
       .select('course_id, session_date, start_time, end_time, room, lecturer_email, lecturer_name, note')
       .eq('i_status', STATUS.ACTIVE)
+      .eq('course_id', courseId)
       .gte('session_date', from)
       .lte('session_date', to)
       .order('session_date')
@@ -117,7 +126,7 @@ export default defineEventHandler(async (event) => {
   const file = await buildRoomReportWorkbook({ rows, booker })
 
   setHeader(event, 'Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  setHeader(event, 'Content-Disposition', `attachment; filename="${roomReportFileName(from, to)}"`)
+  setHeader(event, 'Content-Disposition', `attachment; filename="${roomReportFileName(from, to, safeFileBase(course.courseName))}"`)
   setHeader(event, 'Cache-Control', 'no-store')
   return file
 })

@@ -98,23 +98,5 @@ export const useReport = () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  // Tải file Excel "Danh sách sinh viên" (Create Course > nút Students): fileName do trình duyệt đặt
-  async function downloadStudentList(courseId, fileName) {
-    let blob
-    try {
-      blob = await reportRepository.courseStudentList(courseId)
-    } catch (e) {
-      throw new Error(reportErrorMessage(e))
-    }
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
-  return { runReport, toModel, downloadPdf, openPdf, exportReportPdf, downloadExamList, downloadMarkSheet, downloadStudentList }
+  return { runReport, toModel, downloadPdf, openPdf, exportReportPdf, downloadExamList, downloadMarkSheet }
 }

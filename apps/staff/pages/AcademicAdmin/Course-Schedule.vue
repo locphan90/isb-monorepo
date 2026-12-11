@@ -6,7 +6,7 @@
   Dữ liệu lưu ở tbl_course_schedule qua /api/course-schedule (server kiểm tra quyền menu + nút Save).
   Danh sách khóa hiển thị và tìm giống Create Course: mặc định chỉ khóa còn hiệu lực (chưa kết thúc); có ô tìm theo chữ (course, subject)
   và ô Quarter để tìm theo quý.
-  Room booking report: bấm Export Excel mở hộp thoại điền Booker / Phone / Email (Booker = tên user, Email = email đăng nhập, Phone để trống), rồi mới xuất file; To mặc định là ngày cuối của quý hiện tại. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
+  Room booking report: chỉ xuất khóa đang chọn ở danh sách bên trái (chưa chọn thì báo chọn khóa); bấm Export Excel mở hộp thoại điền Booker / Phone / Email (Booker = tên user, Email = email đăng nhập, Phone để trống), rồi mới xuất file; To mặc định là ngày cuối của quý hiện tại. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
 -->
 <template>
   <div class="schedule-page">
@@ -67,7 +67,7 @@
             @click="openReportDialog"
           >Export Excel</PermBtn>
         </div>
-        <div class="hint">Lists every saved session with a room, for all courses, in the date range (room, date, time, booker, host, title, number of students).</div>
+        <div class="hint">Lists the saved sessions with a room of the course selected on the left, in the date range (room, date, time, booker, host, title, number of students).</div>
       </div>
 
       <div v-if="!selected" class="card empty">Select a course on the left to plan its schedule.</div>
@@ -191,11 +191,11 @@
     <datalist id="room-options"><option v-for="r in rooms" :key="r" :value="r" /></datalist>
 
     <!-- Thông tin người đăng ký phòng cho báo cáo -->
-    <v-dialog class="edit-grid native-fields" v-model="report.dialog" max-width="480">
+    <v-dialog v-model="report.dialog" max-width="480">
       <v-card>
         <v-card-title>Room booking report</v-card-title>
         <v-card-text>
-          <div class="hint report-range">From {{ report.from }} to {{ report.to }}</div>
+          <div class="hint report-range">{{ selected?.courseName }} · From {{ report.from }} to {{ report.to }}</div>
           <div class="booker-fields">
             <v-text-field v-model="report.booker" label="Booker" density="compact" :maxlength="BOOKER_NAME_MAX" />
             <v-text-field v-model="report.phone" label="Phone" density="compact" :maxlength="BOOKER_PHONE_MAX" />
@@ -257,6 +257,7 @@ import { formatDateLong } from '#core/data/transformers/scheduleDates'
 import {
   fromServerSession, newSession, sessionsForWeekdays, sortSessions, diffSchedule, validateSchedule, courseMatchesSubjects,
 } from '~/data/transformers/courseScheduleTransformer'
+import { safeFileBase } from '~/data/transformers/markSheetModel'
 import { buildQuarterOptions, quarterOfDate } from '~/data/transformers/subjectTransformer'
 import { courseInQuarter, quarterRange } from '~/data/transformers/courseRules'
 
@@ -428,6 +429,7 @@ const report = reactive({
 
 // Bấm Export Excel: kiểm tra ngày rồi mở hộp thoại. Booker = tên user, Email = email đăng nhập (chỉ điền khi còn trống để giữ chỗ đã sửa)
 function openReportDialog() {
+  if (!selected.value) return notify('Select a course on the left first.', 'warning')
   if (!report.from || !report.to) return notify('Please choose both From and To dates.', 'warning')
   if (report.from > report.to) return notify('From date must not be after To date.', 'warning')
   if (!report.booker) report.booker = user.value.name || ''
@@ -441,9 +443,10 @@ async function downloadRoomReport() {
   report.loading = true
   try {
     await fetchRoomReport(
+      selected.value.id,
       report.from,
       report.to,
-      `Room_Booking_${report.from.replaceAll('-', '')}_${report.to.replaceAll('-', '')}.xlsx`,
+      `Room_Booking_${safeFileBase(selected.value.courseName)}_${report.from.replaceAll('-', '')}_${report.to.replaceAll('-', '')}.xlsx`,
       { booker: report.booker, phone: report.phone, email },
     )
     report.dialog = false

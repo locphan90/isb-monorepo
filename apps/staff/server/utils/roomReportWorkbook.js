@@ -22,9 +22,10 @@ const COLUMNS = [
 ]
 
 // 'YYYY-MM-DD' -> Date (UTC) để Excel hiện đúng ngày, không lệch múi giờ
-const toExcelDate = (s) => {
-  const [y, m, d] = s.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d))
+// 'YYYY-MM-DD' -> 'dd/mm/yyyy' (chuỗi, KHÔNG phải ô ngày: file này import sang chương trình khác nên không để Excel đổi kiểu)
+export const dmyText = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
 }
 
 // start_time / end_time từ DB có thể là 'HH:MM:SS' -> 'HH:MM'
@@ -50,7 +51,10 @@ export const sortRoomRows = (rows) =>
     hhmm(a.start).localeCompare(hhmm(b.start)) ||
     a.className.localeCompare(b.className))
 
-export const roomReportFileName = (from, to) => `Room_Booking_${from.replaceAll('-', '')}_${to.replaceAll('-', '')}.xlsx`
+export const roomReportFileName = (from, to, courseName = '') => {
+  const course = String(courseName || '').trim()
+  return `Room_Booking_${course ? `${course}_` : ''}${from.replaceAll('-', '')}_${to.replaceAll('-', '')}.xlsx`
+}
 
 // booker: { booker, phone, email } điền chung cho mọi dòng. -> Buffer (nội dung file .xlsx)
 export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
@@ -76,7 +80,7 @@ export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
     const row = ws.getRow(HEAD + 1 + i)
     const values = [
       r.room,
-      toExcelDate(r.date),
+      dmyText(r.date), // ô văn bản dd/mm/yyyy
       toExcelTime(r.start),
       toExcelTime(r.end),
       String(booker.booker || '').trim(),
@@ -93,7 +97,7 @@ export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
       cell.border = BORDER
       cell.alignment = { horizontal: COLUMNS[j].align, vertical: 'middle' }
     })
-    row.getCell(2).numFmt = 'dd/mm/yyyy'
+    row.getCell(2).numFmt = '@' // định dạng Text: Excel không tự đổi thành ngày
     row.getCell(3).numFmt = 'h:mm'
     row.getCell(4).numFmt = 'h:mm'
   })

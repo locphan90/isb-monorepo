@@ -1,7 +1,7 @@
 // Hàm THUẦN cho file Excel "Danh sách sinh viên" của một khóa (nút Students ở Create Course): tên file và các dòng.
 // Không import Vue / Nuxt / Supabase nên cả server lẫn trang đều dùng được.
-import { parseDob } from './examListModel'
-import { studentId } from './markSheetModel'
+import { parseDob } from './examListModel.js'
+import { studentId } from './markSheetModel.js'
 
 // Tên file an toàn: bỏ dấu tiếng Việt, ký tự lạ -> '_'
 export const studentListFileName = (courseName) => {
