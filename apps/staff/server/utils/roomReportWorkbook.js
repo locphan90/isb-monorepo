@@ -3,6 +3,7 @@
 // Booker / Phone / Email do người xuất điền ở hộp thoại; Host = giảng viên; Title = ghi chú của buổi học (note);
 // Description = số học viên của khóa. Sắp theo ngày, phòng, giờ bắt đầu.
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 
 const THIN = { style: 'thin' }
 const BORDER = { top: THIN, left: THIN, bottom: THIN, right: THIN }
@@ -21,8 +22,7 @@ const COLUMNS = [
   { header: 'Description', width: 16, align: 'left' },
 ]
 
-// 'YYYY-MM-DD' -> Date (UTC) để Excel hiện đúng ngày, không lệch múi giờ
-// 'YYYY-MM-DD' -> 'dd/mm/yyyy' (chuỗi, KHÔNG phải ô ngày: file này import sang chương trình khác nên không để Excel đổi kiểu)
+// 'YYYY-MM-DD' -> 'dd/mm/yyyy' (chuỗi)
 export const dmyText = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''))
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
@@ -31,10 +31,24 @@ export const dmyText = (iso) => {
 // start_time / end_time từ DB có thể là 'HH:MM:SS' -> 'HH:MM'
 const hhmm = (t) => (t ? String(t).slice(0, 5) : '')
 
-// 'HH:MM' -> số ngày trong Excel (0.375 = 9:00) để ô là giờ thật, hiện 'h:mm'; rỗng thì để trống
-export const toExcelTime = (t) => {
+// 'HH:MM[:SS]' -> 'H:MM' (không số 0 đầu ở giờ, như mẫu: 9:00, 13:30); rỗng thì trả ''
+export const timeText = (t) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''))
-  return m ? (Number(m[1]) * 60 + Number(m[2])) / 1440 : null
+  return m ? `${Number(m[1])}:${m[2]}` : ''
+}
+
+// Ba cột Booking Date, From, To là VĂN BẢN (định dạng Text) và có dấu ' kiểu Excel ("quote prefix"): ô hiển thị bình thường
+// (10/01/2027, 9:00, 12:00) nhưng Excel / chương trình import coi là ô có dấu '. ExcelJS không có thuộc tính này nên sau khi
+// dựng file ta thêm quotePrefix="1" vào các kiểu ô định dạng Text (numFmtId 49) trong xl/styles.xml; chỉ ba cột này dùng định dạng đó.
+export const addQuotePrefixToTextCells = async (xlsxBuffer) => {
+  const zip = await JSZip.loadAsync(xlsxBuffer)
+  const styles = await zip.file('xl/styles.xml').async('string')
+  const patched = styles.replace(/<cellXfs\b[\s\S]*?<\/cellXfs>/, (block) =>
+    block.replace(/<xf\b([^>]*?)(\/?)>/g, (tag, attrs, selfClose) =>
+      /\bnumFmtId="49"/.test(attrs) && !/\bquotePrefix=/.test(attrs) ? `<xf${attrs} quotePrefix="1"${selfClose}>` : tag))
+  if (patched === styles) throw new Error('quotePrefix patch found no text-format cell style')
+  zip.file('xl/styles.xml', patched)
+  return await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
 // Tên giảng viên trên mẫu có tiền tố "GV. " (không thêm hai lần nếu tên đã có)
@@ -80,9 +94,9 @@ export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
     const row = ws.getRow(HEAD + 1 + i)
     const values = [
       r.room,
-      dmyText(r.date), // ô văn bản dd/mm/yyyy
-      toExcelTime(r.start),
-      toExcelTime(r.end),
+      dmyText(r.date),
+      timeText(r.start),
+      timeText(r.end),
       String(booker.booker || '').trim(),
       String(booker.phone || '').trim(), // chuỗi để giữ số 0 đầu
       email ? { text: email, hyperlink: `mailto:${email}` } : '',
@@ -97,9 +111,7 @@ export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
       cell.border = BORDER
       cell.alignment = { horizontal: COLUMNS[j].align, vertical: 'middle' }
     })
-    row.getCell(2).numFmt = '@' // định dạng Text: Excel không tự đổi thành ngày
-    row.getCell(3).numFmt = 'h:mm'
-    row.getCell(4).numFmt = 'h:mm'
+    for (const col of [2, 3, 4]) row.getCell(col).numFmt = '@' // định dạng Text: Excel không tự đổi kiểu
   })
 
   ws.views = [{ state: 'frozen', ySplit: HEAD }]
@@ -109,5 +121,5 @@ export const buildRoomReportWorkbook = async ({ rows, booker = {} }) => {
     printTitlesRow: `${HEAD}:${HEAD}`,
     margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
   }
-  return Buffer.from(await wb.xlsx.writeBuffer())
+  return await addQuotePrefixToTextCells(Buffer.from(await wb.xlsx.writeBuffer()))
 }

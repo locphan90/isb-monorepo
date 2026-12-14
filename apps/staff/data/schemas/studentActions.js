@@ -107,7 +107,7 @@ export const menuStudentActions = {
   // Admission: nhóm action của application đứng trước, send_schedule giữ lại cho sinh viên thật (mỗi action tự ẩn theo `statuses`)
   'admission': [
     'application_drive', 'print_feedback', 'edit_application', 'print_offer', 'convert_to_student', 'back_to_prospect', 'reject_application',
-    'send_schedule',
+    'send_schedule'
   ],
   // Student Advisor chưa có yêu cầu riêng: tạm cho xem điểm + lịch học (chỉ xem). Đổi ở đây khi có yêu cầu.
   'student-advisor': ['view_grades', 'view_schedule'],

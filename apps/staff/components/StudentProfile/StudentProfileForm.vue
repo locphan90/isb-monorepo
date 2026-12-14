@@ -3,7 +3,7 @@
 
   Form nhập liệu DÙNG CHUNG cho cả trang Add Student và action Edit Student
   (trong StudentActionModal.vue) — luôn hiện TOÀN BỘ field theo
-  config/StudentProfileSchema.js (không phụ thuộc cấu hình hiển thị theo
+  packages/core/data/schemas/studentProfileSchema.js (không phụ thuộc cấu hình hiển thị theo
   phòng ban ở Setting — Setting chỉ quyết định XEM cái gì, không giới hạn
   NHẬP cái gì).
 

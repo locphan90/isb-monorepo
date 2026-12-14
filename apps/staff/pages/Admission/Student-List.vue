@@ -12,7 +12,7 @@
 </template>
 
 <script setup>
-definePageMeta({ title: 'Student List — Admission' })
+definePageMeta({ title: 'Admission - Offer Manager' })
 
 const addOpen = ref(false)
 </script>

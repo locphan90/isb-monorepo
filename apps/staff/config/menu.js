@@ -36,23 +36,22 @@ export const menuItems = [
       { key: 'academic-course-schedule', label: 'Course Schedule', icon: 'mdiCalendarMonth', path: '/AcademicAdmin/Course-Schedule' },
     ]
   },
-  // Admission / Student Advisor / Accounting chỉ dùng đúng 1 trang Student List -> không có menu con, bấm là vào thẳng danh sách.
+  // Registrar / Student Advisor / Accounting chỉ dùng đúng 1 trang Student List -> không có menu con, bấm là vào thẳng danh sách.
   // Bộ icon action của từng menu khai ở data/schemas/studentActions.js (menuStudentActions).
-  { key: 'admission', label: 'Admission', icon: 'mdiAccountSchool', path: '/Admission/Student-List', studentList: true },
+  // Admission gồm 2 menu con. Offer Manager GIỮ key cũ `admission` (quyền menu / nút đã cấp và cấu hình Student Data Display
+  // của Admission đều theo key này, studentActions.js cũng khai theo key này). Menu cha là key mới `admission-group`:
+  // cần tick lại "Admission" ở User Manager / Access Menu (tick cha tự tick luôn các menu con).
   {
-    key: 'registrar', label: 'Registrar', icon: 'mdiBookEducation',
+    key: 'admission-group', label: 'Admission', icon: 'mdiAccountSchool', path: '/Admission/Student-List',
     children: [
-      {
-        key: 'registrar-student-list', label: 'Student List', icon: 'mdiAccountSchool', path: '/Registrar/Student-List',
-        studentList: true, // menu có trang danh sách sinh viên -> hiện trong Access management > Student Data Display
-      },
-      // Tạm ẩn: việc nhập sinh viên mới nay làm bằng form Add Application ở menu Admission.
-      // Muốn dùng lại thì bỏ comment (API /api/students/create hiện yêu cầu quyền nút add_application của Admission).
-      // {
-      //   key: 'registrar-student-add', label: 'Add Student', icon: 'mdiAccountPlus', path: '/Registrar/Student-Add',
-      // },
+      { key: 'admission', label: 'Offer Manager', icon: 'mdiFileSign', path: '/Admission/Student-List', studentList: true },
+      // Pre-Offer Manager có danh sách riêng (cột cố định, API /api/pre-offer) nên KHÔNG đánh dấu studentList
+      // (không cần cấu hình Student Data Display).
+      { key: 'admission-pre-offer', label: 'Pre-Offer Manager', icon: 'mdiAccountClock', path: '/Admission/Pre-Offer-List' },
     ],
   },
+  // Giữ key cũ `registrar-student-list` (pages/Registrar/*, studentActions.js, quyền đã cấp và cấu hình hiển thị dữ liệu đều dùng key này).
+  { key: 'registrar-student-list', label: 'Registrar', icon: 'mdiBookEducation', path: '/Registrar/Student-List', studentList: true },
   { key: 'student-advisor', label: 'Student Advisor', icon: 'mdiAccountMultiple', path: '/StudentAdvisor/Student-List', studentList: true },
   // Giữ key cũ `accounting-student-list` để quyền menu / nút đã cấp và cấu hình hiển thị dữ liệu của Accounting không bị mất.
   { key: 'accounting-student-list', label: 'Accounting', icon: 'mdiCurrencyUsd', path: '/Accounting/Student-List', studentList: true },
