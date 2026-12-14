@@ -5,7 +5,10 @@
   Props:
     options      [{ email, name }]  danh sách giảng viên để chọn
     defaults     { cost_up, start_date, end_date }  giá trị mặc định cho dòng mới (Rate đã chọn của khóa, ngày đầu / cuối của khóa)
-    rateOptions  [{ id, rate }]  các Rate đã chọn của khóa; có từ 2 Rate khác nhau trở lên thì hiện nút chọn nhanh dưới ô Rate của từng giảng viên
+    rateOptions  [{ rate, note }]  các mức Rate để chọn (courseRateChoices: Rate hợp lệ của loại môn + quý, giống form tạo khóa); ô Rate (per hour)
+                 của từng giảng viên là danh sách CHỌN trong các mức này, không nhập tay. note = giai đoạn hiệu lực, hiện trong ngoặc.
+                 Giá trị đang lưu mà không thuộc các mức này (khóa cũ nhập tay) vẫn hiện để giữ nguyên, đổi sang mức khác thì không quay lại được.
+    rateLoading  true khi đang tải danh sách Rate (ô Rate hiện thanh chờ)
   Thêm / xóa dòng thì phát ra mảng mới; sửa từng ô thì sửa thẳng trên dòng (cùng đối tượng với cha).
 -->
 <template>
@@ -29,7 +32,17 @@
           />
         </v-col>
         <v-col cols="6" md="2"><v-select v-model="l.role" :items="COURSE_LECTURER_ROLES" label="Role" /></v-col>
-        <v-col cols="6" md="2"><v-text-field v-model.number="l.cost_up" type="number" min="0" label="Rate (per hour)" /></v-col>
+        <v-col cols="6" md="2">
+          <!-- Chỉ chọn trong các Rate đã định sẵn của khóa -->
+          <v-select
+            v-model="l.cost_up"
+            :items="rateItemsFor(l)"
+            :disabled="!rateItemsFor(l).length"
+            :loading="rateLoading"
+            :placeholder="rateOptions.length ? undefined : 'No rate'"
+            label="Rate (per hour)"
+          />
+        </v-col>
         <v-col cols="6" md="2">
           <v-text-field v-model.number="l.cost_qty" type="number" min="0" step="0.5" label="Teaching hours" />
         </v-col>
@@ -38,18 +51,6 @@
           <v-btn size="small" variant="text" color="error" :disabled="modelValue.length === 1" @click="remove(i)">Remove</v-btn>
         </v-col>
       </v-row>
-
-      <!-- Nhiều Rate đã chọn cho khóa: bấm để dùng nhanh Rate khác làm Rate của giảng viên này -->
-      <div v-if="rateChoices.length > 1" class="rate-chips">
-        <span class="hint">Course rates:</span>
-        <v-chip
-          v-for="r in rateChoices"
-          :key="r.rate"
-          size="small"
-          :color="Number(l.cost_up) === r.rate ? 'primary' : undefined"
-          @click="l.cost_up = r.rate"
-        >{{ formatAmount(r.rate) }}</v-chip>
-      </div>
 
       <v-row density="compact">
         <v-col cols="6" md="3"><v-text-field v-model="l.start_date" type="date" label="Start date" /></v-col>
@@ -95,15 +96,19 @@ const props = defineProps({
   modelValue: { type: Array, required: true },
   options: { type: Array, default: () => [] }, // [{ email, name }]
   defaults: { type: Object, default: () => ({}) }, // { cost_up, start_date, end_date } cho dòng mới
-  rateOptions: { type: Array, default: () => [] } // [{ id, rate }]
+  rateOptions: { type: Array, default: () => [] }, // [{ rate, note }] các mức Rate để chọn
+  rateLoading: { type: Boolean, default: false }
 })
 const emit = defineEmits(['update:modelValue'])
 
-// Rate khác nhau (bỏ trùng số tiền) để làm nút chọn nhanh
-const rateChoices = computed(() => {
-  const seen = new Set()
-  return props.rateOptions.filter(r => (seen.has(r.rate) ? false : seen.add(r.rate)))
-})
+// Các lựa chọn của ô Rate: các mức Rate của khóa; nếu giá trị đang lưu của dòng này không thuộc các mức đó (khóa cũ nhập tay)
+// thì thêm vào để vẫn hiện và giữ nguyên được
+const rateItemsFor = (l) => {
+  const items = props.rateOptions.map(o => ({ title: o.note ? `${formatAmount(o.rate)} (${o.note})` : formatAmount(o.rate), value: o.rate }))
+  const cur = Number(l.cost_up)
+  if (cur > 0 && !props.rateOptions.some(o => o.rate === cur)) items.push({ title: `${formatAmount(cur)} (current, not a course rate)`, value: cur })
+  return items
+}
 
 const add = () => emit('update:modelValue', [...props.modelValue, emptyCourseLecturer(props.defaults)])
 const remove = (i) => emit('update:modelValue', props.modelValue.filter((_, idx) => idx !== i))
@@ -126,7 +131,6 @@ const onTypeChange = (c) => {
 .label { font-size: 0.9rem; font-weight: 600; color: #64748b; }
 .hint { font-size: 0.8rem; color: #64748b; }
 .lecturer-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 0.75rem 0.25rem; margin-bottom: 0.75rem; }
-.rate-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin: -0.25rem 0 0.5rem; }
 .costs { background: #f8fafc; border-radius: 6px; padding: 0.25rem 0.75rem 0.25rem; margin-bottom: 0.5rem; }
 .costs-head { display: flex; align-items: center; justify-content: space-between; }
 .amount { text-align: right; font-size: 0.9rem; color: #475569; }

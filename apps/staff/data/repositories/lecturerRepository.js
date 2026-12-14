@@ -11,6 +11,16 @@ export const lecturerRepository = {
     return await $fetch(`/api/lecturer/${id}`)
   },
 
+  // Danh sách cho lưới Lecturer Profile (Active + Retired) -> [{ id, email, full_name, highest_degree, i_status, phone_no, id_no, nationality, major }]
+  async listProfiles() {
+    return await $fetch('/api/lecturer/profiles')
+  },
+
+  // Đổi trạng thái: action = 'retire' | 'activate' | 'delete' (xóa mềm) -> { id, i_status }
+  async setStatus(id, action) {
+    return await $fetch('/api/lecturer/status', { method: 'POST', body: { id, action } })
+  },
+
   // payload: { id?, email, fullName, type, highestDegree, contractStart, contractEnd, objJson } -> { id }
   async save(payload) {
     return await $fetch('/api/lecturer/save', { method: 'POST', body: payload })

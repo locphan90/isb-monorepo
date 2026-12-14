@@ -7,7 +7,13 @@ export const COURSE_TABLE = 'tbl_course'
 export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft delete (i_status = 0); quy ước chung: core/data/schemas/recordStatus.js
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
-export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet' } // nút phân quyền (PermBtn) của menu Create Course
+export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades' } // nút phân quyền (PermBtn) của menu Create Course
+
+// Import điểm từ file MarkSheet đã nhập tay (nút Import grades): giới hạn file và các cột điểm
+export const GRADE_IMPORT_MAX_BYTES = 2 * 1024 * 1024 // 2 MB
+export const GRADE_IMPORT_MAX_ROWS = 2000              // số dòng sinh viên tối đa trong một file
+export const GRADE_IMPORT_SCORE_KEYS = ['A1', 'A2', 'A3', 'A4']
+export const GRADE_IMPORT_GRADE_MAX = 20               // độ dài tối đa của ô Grade
 
 export const COURSE_LECTURER_ROLES = ['Lecturer', 'Teaching assistant']
 

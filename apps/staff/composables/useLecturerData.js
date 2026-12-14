@@ -1,7 +1,7 @@
 // Lớp mỏng gọi repository + transformer; lỗi được đổi thành Error có câu thông báo để page hiện snackbar
 import { lecturerRepository as repo } from '~/data/repositories/lecturerRepository'
 import {
-  toLecturerOptions, fromLecturerRow, validateLecturerForm, toLecturerPayload, lecturerErrorMessage
+  toLecturerOptions, toLecturerGridRow, fromLecturerRow, validateLecturerForm, toLecturerPayload, lecturerErrorMessage
 } from '~/data/transformers/lecturerTransformer'
 
 export const useLecturerData = () => {
@@ -28,10 +28,20 @@ export const useLecturerData = () => {
     return await wrap(() => repo.save({ ...toLecturerPayload(form), ...(editingId ? { id: editingId } : {}) }))
   }
 
+  // Lưới Lecturer Profile (Active + Retired); server kiểm tra quyền menu Lecturer Profile
+  async function fetchLecturerGrid() {
+    return (await wrap(() => repo.listProfiles())).map(toLecturerGridRow)
+  }
+
+  // action: 'retire' | 'activate' | 'delete' (chỉ đổi trạng thái)
+  async function changeLecturerStatus(id, action) {
+    return await wrap(() => repo.setStatus(id, action))
+  }
+
   // Import từ file xuất của MBA_Lecturer; server kiểm tra quyền menu Lecturer Profile
   async function importLecturers(file) {
     return await wrap(() => repo.importFile(file))
   }
 
-  return { fetchLecturers, fetchLecturer, saveLecturer, importLecturers }
+  return { fetchLecturers, fetchLecturer, saveLecturer, importLecturers, fetchLecturerGrid, changeLecturerStatus }
 }

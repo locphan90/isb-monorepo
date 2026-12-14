@@ -16,11 +16,14 @@
   Bên dưới form là danh sách khóa của domain đang chọn: mặc định chỉ khóa chưa kết thúc. Có ô tìm theo chữ (course, subject, PIC) và ô Quarter
   để tìm theo quý; khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa chưa kết thúc.
   Mỗi dòng có nút icon Edit (PermBtn, nút `edit`; rê chuột hiện tên) để sửa hệ số, PIC và giảng viên của khóa. Tên khóa, môn, quý và Rate không sửa được.
+  Ở hộp thoại Edit, Rate (per hour) của từng giảng viên là danh sách CHỌN trong các Rate hợp lệ của loại môn + quý của khóa (cùng danh sách lúc tạo khóa, lấy qua /api/course/edit-rates), không nhập tay; server kiểm tra lại.
   Nút icon Students (PermBtn, nút `students`; rê chuột hiện tên) mở báo cáo dùng chung "course-students" (ReportViewer): xem danh sách sinh viên của khóa (tbl_grade) và xuất PDF.
   Nút icon Exam list (nút `exam_list`) mở hộp thoại chọn số nhóm (mặc định 2) rồi tải file Excel List for exam theo template (D1, D2... danh sách; S1, S2... bảng ký tên), gọi /api/course/exam-list.
   Nút icon Grades (PermBtn, nút `grades`) mở báo cáo "course-grades" theo mẫu ACADEMIC RECORD: No, Student ID, Full Name, DOB, Total (= A1+A2+A3+A4), Grade, Note; kèm môn, khóa, quý và giảng viên; xem và xuất PDF.
   Nút icon MarkSheet (nút `mark_sheet`) tải ngay file Excel MarkSheet của khóa (không hộp thoại): Student ID, ID Stage 2 / A1-A4 / Grade để trống, Full Name, Class, Email, DOB, Company, Position lấy từ tbl_student.obj_json; gọi /api/course/mark-sheet.
-  Thứ tự icon ở cột Actions: Edit, Students, Grades, Exam list, MarkSheet.
+  Nút icon Import grades (nút `import_grades`) chọn file MarkSheet (.xlsx) đã nhập tay A1-A4 / Grade rồi ghi ngược vào tbl_grade của khóa theo Student ID (A1-A4 vào obj_json.objResult, Grade vào obj_json.Grade);
+  ô điểm trống thì giữ điểm cũ. Tên khóa ở ô B1 của file phải trùng khóa đang chọn, sai khóa thì không import gì và báo lại; Student ID không thuộc khóa thì bỏ qua dòng đó. Gọi /api/course/import-grades.
+  Thứ tự icon ở cột Actions: Edit, Students, Grades, Exam list, MarkSheet, Import grades.
   Dữ liệu đi qua /api/course/create (server kiểm tra quyền menu Create Course, domain và môn học).
 -->
 <template>
@@ -244,7 +247,7 @@
                 </v-tooltip>
                 <v-tooltip text="MarkSheet (Excel)" location="top">
                   <template #activator="{ props: tip }">
-                    <span v-bind="tip" class="d-inline-block">
+                    <span v-bind="tip" class="d-inline-block mr-1">
                       <PermBtn
                         :menu-key="COURSE_MENU_KEY"
                         :btn-key="COURSE_BUTTONS.MARK_SHEET"
@@ -257,6 +260,24 @@
                         :disabled="!!markSheetLoadingId"
                         @click="downloadMarkSheetFile(c)"
                       ><AppIcon name="mdiFileTableOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Import grades (Excel)" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.IMPORT_GRADES"
+                        label="Import grades"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Import grades"
+                        :loading="gradeImportLoadingId === c.id"
+                        :disabled="!!gradeImportLoadingId"
+                        @click="pickGradeFile(c)"
+                      ><AppIcon name="mdiFileUploadOutline" :size="18" /></PermBtn>
                     </span>
                   </template>
                 </v-tooltip>
@@ -277,6 +298,10 @@
             Rate {{ courseRatesText(editTarget) || 'not set' }}.
             The course name, subject, quarter and rate cannot be changed.
           </p>
+          <p class="hint edit-info">
+            Lecturer rates are chosen from the rates valid for this subject type and quarter (the same list as when creating a course).
+            <template v-if="editRatesFailed">Could not load that list, so only the rates saved with this course can be chosen.</template>
+          </p>
           <v-row>
             <v-col cols="12" md="3">
               <v-text-field v-model.number="editForm.coef" type="number" step="0.1" min="0" label="Coefficient" />
@@ -295,7 +320,8 @@
             v-model="editForm.lecturers"
             :options="lecturerOptions"
             :defaults="editDefaults"
-            :rate-options="editTarget?.rates || []"
+            :rate-options="editRateOptions"
+            :rate-loading="editRatesLoading"
           />
         </v-card-text>
         <v-card-actions>
@@ -344,6 +370,28 @@
       :params="{ course_id: gradesCourse?.id }"
       :title="`Grades — ${gradesCourse?.courseName || ''}`"
     />
+
+    <!-- ── Import grades: input file ẩn (nút Import grades mở nó) + kết quả import ── -->
+    <input ref="gradeFileInput" type="file" accept=".xlsx" class="d-none" @change="onGradeFile" />
+    <v-dialog v-model="gradeResultOpen" max-width="640">
+      <v-card v-if="gradeResult" class="native-fields">
+        <v-card-title>Import grades — {{ gradeResult.courseName }}</v-card-title>
+        <v-card-text>
+          <p>
+            {{ gradeResult.updated }} student(s) updated, {{ gradeResult.skipped.length }} row(s) skipped<template v-if="gradeResult.blank">, {{ gradeResult.blank }} row(s) without grades</template>.
+          </p>
+          <ul v-if="gradeResult.skipped.length" class="import-skipped">
+            <li v-for="s in gradeResult.skipped" :key="`${s.row}-${s.mssv}`">
+              Row {{ s.row }}<template v-if="s.mssv"> ({{ s.mssv }})</template>: {{ s.reason }}
+            </li>
+          </ul>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="gradeResultOpen = false">Close</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -351,7 +399,7 @@
 import { COURSE_MENU_KEY, COURSE_BUTTONS, emptyCourseForm } from '~/data/schemas/courseSchema'
 import { EXAM_LIST_MAX_GROUPS, examListFileName } from '~/data/transformers/examListModel'
 import { markSheetFileName } from '~/data/transformers/markSheetModel'
-import { courseToEditForm, courseRatesText, courseDefaultRate } from '~/data/transformers/courseTransformer'
+import { courseToEditForm, courseRatesText, courseDefaultRate, courseRateChoices } from '~/data/transformers/courseTransformer'
 import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
 import {
   courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram
@@ -359,7 +407,7 @@ import {
 
 definePageMeta({ title: 'Create Course — Academic Admin' })
 
-const { fetchSubjects, fetchCourseNames, fetchRates, fetchPics, createCourse, fetchCourses, updateCourse } = useCourseData()
+const { fetchSubjects, fetchCourseNames, fetchRates, fetchEditRates, fetchPics, createCourse, fetchCourses, updateCourse, importGrades } = useCourseData()
 const { fetchLecturers } = useLecturerData()
 const snackbar = useSnackbarStore()
 const { user } = storeToRefs(useUserStore())
@@ -560,6 +608,38 @@ const downloadMarkSheetFile = async (c) => {
   }
 }
 
+// ── Import grades (nút Import grades): chọn file MarkSheet đã nhập điểm tay, mỗi lần một khóa ─────────
+const gradeFileInput = ref(null)
+const gradeImportCourse = ref(null)
+const gradeImportLoadingId = ref(0)
+const gradeResult = ref(null)
+const gradeResultOpen = ref(false)
+const pickGradeFile = (c) => {
+  if (gradeImportLoadingId.value) return
+  gradeImportCourse.value = c
+  gradeFileInput.value?.click()
+}
+const onGradeFile = async (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = '' // cho phép chọn lại cùng một file
+  const c = gradeImportCourse.value
+  if (!file || !c) return
+  gradeImportLoadingId.value = c.id
+  try {
+    const res = await importGrades(c.id, file)
+    gradeResult.value = res
+    gradeResultOpen.value = true
+    snackbar.trigger({
+      message: `Imported grades for ${res.updated} student(s), ${res.skipped.length} row(s) skipped.`,
+      color: res.updated > 0 && !res.skipped.length ? 'success' : 'warning'
+    })
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to import grades.', color: 'error' })
+  } finally {
+    gradeImportLoadingId.value = 0
+  }
+}
+
 // ── Bảng điểm của khóa (nút Grades) ─────────────────────────────────────────
 const gradesOpen = ref(false)
 const gradesCourse = ref(null)
@@ -616,16 +696,33 @@ const editDefaults = computed(() => ({
   end_date: editTarget.value?.endDate || ''
 }))
 const savingEdit = ref(false)
+// Rate để chọn cho giảng viên: Rate hợp lệ của loại môn + quý của khóa (cùng danh sách với form tạo khóa), tải khi mở hộp thoại Edit;
+// trong lúc tải (hoặc tải lỗi) chỉ có các Rate đã chụp lúc tạo khóa
+const editValidRates = ref([])
+const editRatesLoading = ref(false)
+const editRatesFailed = ref(false)
+let editRatesRequest = 0
+const editRateOptions = computed(() => courseRateChoices(editTarget.value, editValidRates.value))
 // PIC hiện tại của khóa có thể không còn trong danh sách của domain: vẫn hiện để không bị mất khi xem
 const editPicOptions = computed(() => {
   const cur = editTarget.value?.pic
   return cur && !picOptions.value.includes(cur) ? [cur, ...picOptions.value] : picOptions.value
 })
 
-function openEdit(c) {
+async function openEdit(c) {
   editTarget.value = c
   Object.assign(editForm, courseToEditForm(c))
   editDialog.value = true
+
+  const id = ++editRatesRequest
+  editValidRates.value = []
+  editRatesFailed.value = false
+  editRatesLoading.value = true
+  const info = await fetchEditRates(c.id, domain.value)
+  if (id !== editRatesRequest) return // đã mở khóa khác
+  editRatesLoading.value = false
+  if (info.error) editRatesFailed.value = true
+  else editValidRates.value = info.rates || []
 }
 
 async function saveEdit() {
@@ -667,6 +764,7 @@ async function create() {
 </script>
 
 <style scoped>
+.import-skipped { margin: 0.75rem 0 0 1.25rem; font-size: 0.875rem; max-height: 280px; overflow-y: auto; }
 .course-page { max-width: none; width: 100%; display: flex; flex-direction: column; gap: 1rem; }
 
 .form-card {

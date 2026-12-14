@@ -21,7 +21,7 @@
 
     <div v-if="lecturerImportResult" class="mt-4">
       <p>
-        Lecturers: {{ lecturerImportResult.created }} imported,
+        Lecturers: {{ lecturerImportResult.created }} imported, {{ lecturerImportResult.updated }} updated (GDoc / Contracts / Docs),
         {{ lecturerImportResult.skipped.length }} skipped, {{ lecturerImportResult.total }} rows in the file.
       </p>
       <ul v-if="lecturerImportResult.skipped.length" class="import-skipped">
@@ -56,8 +56,8 @@ const onFileChange_ImportLecturer = async (event: any) => {
     const result = await importLecturers(file)
     lecturerImportResult.value = result
     snackbar.trigger({
-      message: `Imported ${result.created} lecturer(s), ${result.skipped.length} skipped.`,
-      color: result.created > 0 ? 'success' : 'warning',
+      message: `Imported ${result.created} lecturer(s), updated ${result.updated}, ${result.skipped.length} skipped.`,
+      color: result.created + result.updated > 0 ? 'success' : 'warning',
     })
   } catch (e: any) {
     snackbar.trigger({ message: e.message || 'Failed to import lecturers.', color: 'error' })

@@ -7,7 +7,14 @@
 // Muốn chuyển một trường giữa hai nhóm: sửa hai danh sách dưới đây + file SQL (cột) + hàm save_lecturer.
 
 export const LECTURER_MENU_KEY = 'academic-lecturer-profile' // khớp key trong config/menu.js
-export const LECTURER_STATUS = { ACTIVE: 1, DELETED: 0 } // i_status: 1 đang dùng, 0 đã hủy (quy ước chung: core/data/schemas/recordStatus.js)
+export const LECTURER_STATUS = { ACTIVE: 1, RETIRED: 2, DELETED: 0 } // i_status: 1 đang dùng, 2 đã nghỉ (Retired), 0 đã xóa mềm (quy ước chung: core/data/schemas/recordStatus.js; 2 chỉ riêng giảng viên)
+export const LECTURER_STATUS_LABEL = { 1: 'Active', 2: 'Retired' }
+
+// Nút phân quyền (PermBtn) của menu Lecturer Profile
+export const LECTURER_BUTTONS = {
+  ADD_NEW: 'add_new', EDIT: 'edit', DELETE: 'delete', RETIRE: 'retire', // RETIRE cũng là quyền để kích hoạt lại (Activate)
+  CHECK_LIST: 'check_list', PRINT_CONTRACT: 'print_contract', GOOGLE_DRIVE: 'google_drive' // Check list đọc Docs, Google Drive đọc GDoc, Print Contract tạm chưa làm
+}
 
 export const DEGREES = ['Doctor', 'Master', 'Phd candidate', 'PostGrad', 'Bachelor']
 export const PIT_RATES = [0, 10, 15, 20, 25, 30, 3] // 0 = không khấu trừ thuế TNCN (dữ liệu cũ MBA_Lecturer có PIT = 0)
@@ -31,8 +38,18 @@ export const LECTURER_JSON_FIELDS = [
   'DOB', 'PhoneNo', 'IDNo', 'DOI', 'Nationality', 'Major',
   'TaxNo', 'PITRate', 'BankAccount', 'BankName',
   'ContractNo', 'PaymentTerm', 'SocialInsurance',
-  'GDoc' // link thư mục Google Drive hồ sơ giảng viên (dữ liệu import từ MBA_Lecturer); form chưa có ô nhập, chỉ giữ nguyên khi sửa
+  // 3 trường dưới đây đến từ file import MBA_Lecturer (cột GDoc, Contracts, Docs); form chưa có ô nhập, chỉ giữ nguyên khi sửa
+  'GDoc',      // link thư mục Google Drive hồ sơ giảng viên -> nút Google Drive ở lưới
+  'Contracts', // mảng TẤT CẢ hợp đồng [{ ContractNo, ContractStart, ContractEnd, Type, PmtTerm, Insurance, Appendix... }] (các trường ContractNo/Start/End/Type... ở trên là hợp đồng mới nhất)
+  'Docs'       // checklist hồ sơ { "Contract": true, "Resume": false, ... } -> nút Check list ở lưới
 ]
+
+// Hai trường dạng cấu trúc (không phải chuỗi): server kiểm tra riêng bằng transformers/lecturerExtras.js
+export const LECTURER_STRUCT_FIELDS = ['Contracts', 'Docs']
+export const LECTURER_CONTRACTS_MAX = 50      // số hợp đồng tối đa trong Contracts
+export const LECTURER_DOCS_MAX = 40           // số mục tối đa trong Docs
+export const LECTURER_DOCS_KEY_MAX = 100      // độ dài tối đa tên một mục của Docs
+export const LECTURER_JSON_MAX_CHARS = 50000  // kích thước tối đa (ký tự JSON) của Contracts
 
 // Trường kiểu ngày ('YYYY-MM-DD')
 export const LECTURER_DATE_FIELDS = ['DOB', 'DOI', 'ContractStart', 'ContractEnd']
@@ -60,7 +77,9 @@ export const emptyLecturerProfile = () => ({
   Type: null,
   PaymentTerm: null,
   SocialInsurance: null,
-  GDoc: ''
+  GDoc: '',
+  Contracts: null,
+  Docs: null
 })
 
 // Import giảng viên từ file xuất của bảng MBA_Lecturer (Test Page > Import Lecturer)

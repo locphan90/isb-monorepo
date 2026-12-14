@@ -5,9 +5,11 @@
 // - PIC phải nằm trong danh sách PIC của domain (hoặc giữ nguyên giá trị đang có); '' = bỏ PIC.
 // - Giảng viên: email phải là giảng viên đang hoạt động (hoặc đã có sẵn trong khóa); tên lấy từ DB, không lấy từ client.
 //   Sửa được cả ngày dạy và chi phí khác của từng giảng viên. Rate đã chọn của khóa không đổi.
+// - Rate / giờ của từng giảng viên phải là một trong các Rate hợp lệ của loại môn + quý của khóa (hoặc Rate đã chụp lúc tạo khóa), không nhập tay;
+//   giá trị đang lưu của giảng viên đó vẫn được giữ.
 import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY, COURSE_BUTTONS } from '~/data/schemas/courseSchema'
-import { validateCourseUpdate } from '~/data/transformers/courseRules'
+import { validateCourseUpdate, distinctRateAmounts, checkLecturerRates } from '~/data/transformers/courseRules'
 
 export default defineEventHandler(async (event) => {
   const { email } = await requireAdminAccess(event, COURSE_MENU_KEY, COURSE_BUTTONS.EDIT)
@@ -37,6 +39,16 @@ export default defineEventHandler(async (event) => {
   if (pic && pic !== String(current.pic || '').trim().toLowerCase() && !(await loadPicEmails(event, domain)).includes(pic)) {
     throwInvalid('The selected PIC is not valid for this domain.')
   }
+
+  // Rate / giờ của giảng viên chỉ được chọn trong các Rate của khóa (hoặc giữ nguyên giá trị đang lưu của chính giảng viên đó)
+  // (Rate hợp lệ của loại môn + quý, giống danh sách ở form tạo khóa, cộng các Rate đã chụp khi tạo khóa)
+  const validRates = (await loadCourseEditRates(event, current, domain)).rates
+  const rateErr = checkLecturerRates(
+    body.lecturers,
+    distinctRateAmounts([...courseRatesOf(current), ...validRates], current.rate),
+    new Map(courseLecturersOf(current).map((l) => [l.email, l.cost_up]))
+  )
+  if (rateErr) throwInvalid(rateErr)
 
   const keepNames = new Map(courseLecturersOf(current).map((l) => [l.email, l.name]))
   // Ngày dạy trống = ngày đầu / cuối của khóa

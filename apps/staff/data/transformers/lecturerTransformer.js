@@ -61,12 +61,37 @@ export const toLecturerOptions = (rows = []) =>
     .map(r => ({ id: r.id, email: r.email, name: r.full_name || r.email }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
+// Dòng của lưới Lecturer Profile (hàm list_lecturer_profiles) -> dòng hiển thị; ô thiếu -> chuỗi rỗng
+export const toLecturerGridRow = (r) => ({
+  id: r.id,
+  email: r.email || '',
+  fullName: r.full_name || '',
+  phoneNo: r.phone_no || '',
+  idNo: r.id_no || '',
+  nationality: r.nationality || '',
+  highestDegree: r.highest_degree || '',
+  major: r.major || '',
+  gdoc: r.gdoc || '',                                     // link thư mục Drive -> nút Google Drive
+  docs: r.docs && typeof r.docs === 'object' ? r.docs : null, // checklist { tên: true|false } -> nút Check list
+  status: Number(r.i_status)
+})
+
+// Lọc lưới: status (1 / 2, null = cả hai) và ô tìm (không phân biệt hoa thường, tìm trong tên, email, SĐT, CCCD, quốc tịch, bằng cấp, chuyên ngành)
+export const filterLecturerRows = (rows, search, status) => {
+  const q = String(search || '').trim().toLowerCase()
+  return rows.filter((r) => {
+    if (status && r.status !== status) return false
+    if (!q) return true
+    return [r.fullName, r.email, r.phoneNo, r.idNo, r.nationality, r.highestDegree, r.major].some((v) => String(v).toLowerCase().includes(q))
+  })
+}
+
 // Lỗi từ API -> câu thông báo cho người dùng
 const ERROR_MESSAGES = {
   FORBIDDEN: 'You do not have permission to do this.',
   EMAIL_DUPLICATED: 'A lecturer with this email already exists.',
   KEY_LOCKED: 'The email of an existing lecturer cannot be changed.',
-  LECTURER_NOT_FOUND: 'This lecturer no longer exists. Reload the page and try again.',
+  LECTURER_NOT_FOUND: 'This lecturer no longer exists or its status was already changed. Reload the page and try again.',
   INVALID_BODY: 'The data is not valid. Please check the form.',
   INVALID_VALUE: 'One of the values is not valid. Please check the form.',
   DB_ERROR: 'The server could not process the request. Please try again.',

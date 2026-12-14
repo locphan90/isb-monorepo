@@ -21,6 +21,12 @@ export async function fetchCourseRates({ domain, prg, subjCode, quarter }) {
   return await $fetch('/api/course/rates', { query: { domain, prg, subjCode, quarter } })
 }
 
+// Các Rate hợp lệ của một khóa đã có (cùng loại môn + quý như form tạo khóa) cho hộp thoại Edit.
+// => { subjectType, quarter, rates: [{ id, subjectType, rate, validFrom, validThru }] } (rates rỗng nếu không suy ra được loại môn / quý)
+export async function fetchCourseEditRates(courseId, domain) {
+  return await $fetch('/api/course/edit-rates', { query: { id: courseId, domain } })
+}
+
 // Danh sách email PIC của domain (tbl_misc cat = 'PIC'), qua server vì có kiểm tra quyền menu. => string[] (rỗng nếu domain chưa khai PIC)
 export async function fetchCoursePics(domain) {
   const res = await $fetch('/api/course/pic', { query: { domain } })
@@ -40,4 +46,13 @@ export async function updateCourseViaApi(payload) {
 // Tạo khóa qua server (kiểm tra quyền menu, domain, môn học; DB cấp số thứ tự và tra Rate). => { course: { id, courseName, rate, rates, pic, picSaved, detailsSaved } }
 export async function createCourseViaApi(payload) {
   return await $fetch('/api/course/create', { method: 'POST', body: payload })
+}
+
+// Import điểm từ file MarkSheet (.xlsx) đã nhập tay cho khóa courseId. Sai khóa thì server từ chối, không ghi gì.
+// => { courseName, total, updated, blank, skipped: [{ row, mssv, reason }] }
+export async function importCourseGradesViaApi(courseId, file) {
+  const body = new FormData()
+  body.append('course_id', String(courseId))
+  body.append('file', file)
+  return await $fetch('/api/course/import-grades', { method: 'POST', body })
 }

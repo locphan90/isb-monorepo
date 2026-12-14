@@ -3,6 +3,7 @@
 import {
   DEGREES, PIT_RATES, LECTURER_TYPES, LECTURER_JSON_FIELDS, LECTURER_DATE_FIELDS, LECTURER_TEXT_MAX
 } from '~/data/schemas/lecturerSchema'
+import { sanitizeContracts, sanitizeDocs } from '~/data/transformers/lecturerExtras'
 import { normalizeEmail, isValidEmail } from '~/data/transformers/lecturerTransformer'
 
 const bad = (code) => createError({ statusCode: 400, statusMessage: code })
@@ -65,6 +66,11 @@ export const parseLecturerBody = (body) => {
     const v = src?.[k]
     if (LECTURER_DATE_FIELDS.includes(k)) {
       objJson[k] = optDate(v)
+    } else if (k === 'Contracts' || k === 'Docs') {
+      // Dạng cấu trúc (mảng hợp đồng / checklist): kiểm tra riêng, sai thì INVALID_VALUE
+      const r = k === 'Contracts' ? sanitizeContracts(v) : sanitizeDocs(v)
+      if (r.error) throw bad('INVALID_VALUE')
+      objJson[k] = r.value
     } else if (k === 'PITRate') {
       if (v === null || v === undefined || v === '') objJson[k] = null
       else if (PIT_RATES.includes(Number(v))) objJson[k] = Number(v)

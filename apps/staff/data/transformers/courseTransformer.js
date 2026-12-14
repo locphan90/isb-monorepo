@@ -52,6 +52,22 @@ export const courseRatesText = (c) => {
 // Rate mặc định của giảng viên trong khóa đã có: Rate chọn đầu tiên, không có thì cột rate cũ
 export const courseDefaultRate = (c) => c?.rates?.[0]?.rate ?? c?.rate ?? 0
 
+// Các mức Rate / giờ để chọn cho giảng viên của khóa (hộp thoại Edit): [{ rate, note }], bỏ trùng số tiền (giữ cái đứng trước).
+// validRates = các Rate hợp lệ của loại môn + quý của khóa (API /api/course/edit-rates, cùng danh sách với form tạo khóa);
+// sau đó là các Rate đã chụp lúc tạo khóa (nếu không còn trong danh sách trên), cuối cùng là cột rate cũ. note = giai đoạn hiệu lực
+export const courseRateChoices = (c, validRates = []) => {
+  const out = []
+  const add = (r) => {
+    const v = Number(r?.rate)
+    if (!Number.isFinite(v) || out.some((x) => x.rate === v)) return
+    out.push({ rate: v, note: r?.validFrom ? `${r.validFrom} → ${r.validThru || 'no end'}` : '' })
+  }
+  for (const r of validRates || []) add(r)
+  for (const r of c?.rates || []) add(r)
+  if (!out.length && c?.rate != null) add({ rate: c.rate })
+  return out
+}
+
 // Khóa trong danh sách (API /api/course/list) -> dữ liệu form sửa. Luôn có ít nhất một dòng giảng viên để nhập.
 // Giảng viên cũ chưa có ngày dạy thì lấy ngày đầu / cuối của khóa
 export const courseToEditForm = (c) => {

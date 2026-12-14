@@ -1,11 +1,13 @@
 // Import giảng viên từ file xuất của bảng MBA_Lecturer (.xlsx / .csv) vào tbl_lecturer. Dùng ở Test Page > Import Lecturer.
 // Cần quyền menu Lecturer Profile (dữ liệu có CCCD, mã số thuế, ngân hàng). Người thao tác lấy từ session.
-// Chạy lại nhiều lần được: giảng viên đã có (trùng email) bị bỏ qua, không ghi đè.
-// Trả về: { total, created, skipped: [{ row, name, reason }] } (row = số dòng trong file).
+// Chạy lại nhiều lần được. Giảng viên đã có (trùng email) KHÔNG bị ghi đè hồ sơ, chỉ được bổ sung / làm mới 3 trường GDoc, Contracts, Docs
+// (các trường nguồn có giá trị; trường trống ở file không xóa dữ liệu đang có). Không có gì để bổ sung thì bỏ qua dòng đó.
+// Trả về: { total, created, updated, skipped: [{ row, name, reason }] } (row = số dòng trong file).
 import { LECTURER_MENU_KEY, LECTURER_IMPORT_MAX_ROWS, LECTURER_IMPORT_MAX_BYTES } from '~/data/schemas/lecturerSchema'
 import { mapLegacyLecturer } from '~/data/transformers/lecturerImport'
 
 const CONCURRENCY = 5
+const LEGACY_FIELDS = ['GDoc', 'Contracts', 'Docs'] // trường được bổ sung cho giảng viên đã có
 
 export default defineEventHandler(async (event) => {
   const { email: user } = await requireAdminAccess(event, LECTURER_MENU_KEY)
@@ -20,6 +22,23 @@ export default defineEventHandler(async (event) => {
 
   const skipped = []
   let created = 0
+  let updated = 0
+
+  // Đã có giảng viên trùng email: chỉ bổ sung GDoc / Contracts / Docs có giá trị trong file
+  const updateExisting = async (row, name, email, objJson) => {
+    const fields = {}
+    for (const k of LEGACY_FIELDS) if (objJson[k] !== null && objJson[k] !== undefined) fields[k] = objJson[k]
+    if (!Object.keys(fields).length) {
+      skipped.push({ row, name, reason: 'A lecturer with this email already exists (nothing to update: GDoc, Contracts and Docs are empty).' })
+      return
+    }
+    try {
+      await rpcOrThrow(event, 'update_lecturer_legacy_fields', { p_email: email, p_fields: fields, p_user: user })
+      updated++
+    } catch (e) {
+      skipped.push({ row, name, reason: `Could not be updated (${e?.statusMessage || 'error'}).` })
+    }
+  }
 
   const importOne = async ({ row, data }) => {
     const name = String(data.Lecturer ?? '').trim()
@@ -44,11 +63,11 @@ export default defineEventHandler(async (event) => {
       created++
     } catch (e) {
       const code = e?.statusMessage
-      skipped.push({
-        row,
-        name,
-        reason: code === 'EMAIL_DUPLICATED' ? 'A lecturer with this email already exists.' : `Could not be saved (${code || 'error'}).`,
-      })
+      if (code === 'EMAIL_DUPLICATED') {
+        await updateExisting(row, name, mapped.payload.email, mapped.payload.objJson)
+        return
+      }
+      skipped.push({ row, name, reason: `Could not be saved (${code || 'error'}).` })
     }
   }
 
@@ -58,5 +77,5 @@ export default defineEventHandler(async (event) => {
   }
 
   skipped.sort((a, b) => a.row - b.row)
-  return { total: rows.length, created, skipped }
+  return { total: rows.length, created, updated, skipped }
 })

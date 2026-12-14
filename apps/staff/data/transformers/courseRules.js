@@ -218,6 +218,35 @@ export const validateCoursePayload = (p) => {
   return checkCoef(p.coef) || checkPic(p.pic) || checkRateIds(p.rateIds) || checkLecturers(p.lecturers)
 }
 
+// Các mức Rate (số tiền / giờ) mà giảng viên của khóa được chọn: các Rate đã chọn lúc tạo khóa (bỏ trùng số tiền, giữ thứ tự);
+// khóa cũ chưa có danh sách Rate thì dùng cột rate cũ; không có gì thì []
+export const distinctRateAmounts = (rates, legacyRate = null) => {
+  const out = []
+  for (const r of Array.isArray(rates) ? rates : []) {
+    const v = Number(r?.rate)
+    if (Number.isFinite(v) && !out.includes(v)) out.push(v)
+  }
+  if (!out.length && legacyRate !== null && legacyRate !== undefined && Number.isFinite(Number(legacyRate))) out.push(Number(legacyRate))
+  return out
+}
+
+// Rate / giờ của từng giảng viên phải là một trong các mức Rate của khóa (không nhập tay số khác).
+// lecturers: [{ email, cost_up }]; allowed: distinctRateAmounts(...); previous: Map email(thường) -> cost_up đang lưu trong khóa.
+// Giá trị ĐANG lưu của chính giảng viên đó vẫn được giữ nguyên (khóa cũ có thể đã nhập tay trước đây, nếu không thì chỉ sửa PIC cũng bị từ chối).
+// Khóa không có Rate nào: Rate / giờ chỉ có thể là 0 (hoặc giữ nguyên giá trị cũ). Trả về chuỗi lỗi (rỗng nếu hợp lệ).
+export const checkLecturerRates = (lecturers, allowed, previous = new Map()) => {
+  for (const l of Array.isArray(lecturers) ? lecturers : []) {
+    const v = Number(l?.cost_up)
+    if (allowed.includes(v)) continue
+    if (previous.get(str(l?.email).toLowerCase()) === v) continue
+    if (!allowed.length && v === 0) continue
+    return allowed.length
+      ? 'The hourly rate must be one of the rates of this course.'
+      : 'This course has no rate, so the hourly rate must stay 0.'
+  }
+  return ''
+}
+
 // Kiểm tra dữ liệu SỬA khóa: chỉ hệ số, PIC và giảng viên được sửa (tên, môn, quý, Rate không đổi)
 export const validateCourseUpdate = (p) => checkCoef(p.coef) || checkPic(p.pic) || checkLecturers(p.lecturers)
 

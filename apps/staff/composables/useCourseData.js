@@ -1,12 +1,13 @@
 // Lớp mỏng gọi repository + transformer; lỗi nghiệp vụ được throw để page hiện snackbar
 import {
-  fetchSubjectsByDomain, fetchCourseNamesByPrefix, fetchCourseRates, fetchCoursePics, createCourseViaApi,
-  fetchCourseListViaApi, updateCourseViaApi
+  fetchSubjectsByDomain, fetchCourseNamesByPrefix, fetchCourseRates, fetchCourseEditRates, fetchCoursePics, createCourseViaApi,
+  fetchCourseListViaApi, updateCourseViaApi, importCourseGradesViaApi
 } from '~/data/repositories/courseRepository'
 import {
   toSubjectOptions, validateCourseForm, toCreateCoursePayload, courseErrorMessage,
   toUpdateCoursePayload, validateCourseEditForm
 } from '~/data/transformers/courseTransformer'
+import { gradeImportErrorMessage } from '~/data/transformers/gradeImport'
 
 export const useCourseData = () => {
   async function fetchSubjects(domain) {
@@ -33,6 +34,15 @@ export const useCourseData = () => {
   async function fetchRates(domain, subject, quarter) {
     try {
       return await fetchCourseRates({ domain, prg: subject.prg, subjCode: subject.value, quarter })
+    } catch {
+      return { error: true }
+    }
+  }
+
+  // Các Rate hợp lệ của khóa đã có, cho ô Rate (per hour) ở hộp thoại Edit; lỗi trả { error: true } (khi đó chỉ còn Rate đã chụp của khóa)
+  async function fetchEditRates(courseId, domain) {
+    try {
+      return await fetchCourseEditRates(courseId, domain)
     } catch {
       return { error: true }
     }
@@ -81,5 +91,14 @@ export const useCourseData = () => {
     }
   }
 
-  return { fetchSubjects, fetchCourseNames, fetchRates, fetchPics, createCourse, fetchCourses, updateCourse }
+  // Import điểm từ file MarkSheet đã nhập tay (nút Import grades). Lỗi (kể cả sai khóa) được đổi thành câu tiếng Anh
+  async function importGrades(courseId, file) {
+    try {
+      return await importCourseGradesViaApi(courseId, file)
+    } catch (e) {
+      throw new Error(gradeImportErrorMessage(e))
+    }
+  }
+
+  return { fetchSubjects, fetchCourseNames, fetchRates, fetchEditRates, fetchPics, createCourse, fetchCourses, updateCourse, importGrades }
 }

@@ -13,13 +13,16 @@
 //                                 -> IDNo, TaxNo, PITRate, BankAccount, BankName
 //   Contracts (hợp đồng mới nhất: ContractEnd lớn nhất) -> Type, ContractNo, ContractStart, ContractEnd, PaymentTerm (PmtTerm),
 //                                 SocialInsurance (Insurance)
+//   Contracts (TẤT CẢ hợp đồng, giữ nguyên từng khóa kể cả Appendix) -> obj_json.Contracts
+//   Docs (checklist hồ sơ, { "Resume": true, ... })                  -> obj_json.Docs (giá trị phải là true/false)
 //   GDoc                          -> obj_json.GDoc
 //   iStatus = 1                   -> bỏ qua (giảng viên đã xóa ở hệ thống cũ)
-// Không có chỗ lưu trong form hiện tại nên bị bỏ: Docs, hợp đồng cũ và Appendix, POI, Addr, Khongdau, BankBranch riêng lẻ.
+// Không có chỗ lưu trong form hiện tại nên bị bỏ: POI, Addr, Khongdau, BankBranch riêng lẻ.
 import {
   DEGREES, PIT_RATES, LECTURER_TYPES, LECTURER_JSON_FIELDS, LECTURER_TEXT_MAX,
 } from '../schemas/lecturerSchema.js'
 import { normalizeEmail, isValidEmail } from './lecturerTransformer.js'
+import { sanitizeContracts, normalizeDocs } from './lecturerExtras.js'
 
 // Cột bắt buộc có trong dòng tiêu đề của file
 export const LEGACY_REQUIRED_COLUMNS = ['Lecturer', 'objLecturer']
@@ -103,7 +106,12 @@ export const mapLegacyLecturer = (row) => {
     if (!fullName) throw fail('Lecturer (full name) is empty.')
 
     const info = parseJson(row.objLecturer, 'objLecturer', 'object')
-    const contract = pickCurrentContract(parseJson(row.Contracts, 'Contracts', 'array'))
+    const allContracts = parseJson(row.Contracts, 'Contracts', 'array')
+    const contract = pickCurrentContract(allContracts)
+    const contractsCheck = sanitizeContracts(allContracts)
+    if (contractsCheck.error) throw fail(contractsCheck.error)
+    const docsCheck = normalizeDocs(parseJson(row.Docs, 'Docs', 'object'))
+    if (docsCheck.error) throw fail(docsCheck.error)
 
     const email = normalizeEmail(info.email ?? info.Email)
     if (!email) throw fail('Email is missing in objLecturer.')
@@ -139,6 +147,8 @@ export const mapLegacyLecturer = (row) => {
       PaymentTerm: text(contract?.PmtTerm),
       SocialInsurance: text(contract?.Insurance),
       GDoc: text(row.GDoc),
+      Contracts: contractsCheck.value,
+      Docs: docsCheck.value,
     }
     // objJson đủ mọi khóa của schema (trường không có = null), giống toLecturerPayload ở form
     const objJson = {}
