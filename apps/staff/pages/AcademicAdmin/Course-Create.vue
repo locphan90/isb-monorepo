@@ -16,13 +16,14 @@
   Bên dưới form là danh sách khóa của domain đang chọn: mặc định chỉ khóa chưa kết thúc. Có ô tìm theo chữ (course, subject, PIC) và ô Quarter
   để tìm theo quý; khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa chưa kết thúc.
   Mỗi dòng có nút icon Edit (PermBtn, nút `edit`; rê chuột hiện tên) để sửa hệ số, PIC và giảng viên của khóa. Tên khóa, môn, quý và Rate không sửa được.
+  Khi Rate (per hour) của giảng viên ĐẦU TIÊN đổi thì cột rate của khóa đổi theo (server làm, các giảng viên sau không ảnh hưởng).
   Ở hộp thoại Edit, Rate (per hour) của từng giảng viên là danh sách CHỌN trong các Rate hợp lệ của loại môn + quý của khóa (cùng danh sách lúc tạo khóa, lấy qua /api/course/edit-rates), không nhập tay; server kiểm tra lại.
   Nút icon Students (PermBtn, nút `students`; rê chuột hiện tên) mở báo cáo dùng chung "course-students" (ReportViewer): xem danh sách sinh viên của khóa (tbl_grade) và xuất PDF.
   Nút icon Exam list (nút `exam_list`) mở hộp thoại chọn số nhóm (mặc định 2) rồi tải file Excel List for exam theo template (D1, D2... danh sách; S1, S2... bảng ký tên), gọi /api/course/exam-list.
   Nút icon Grades (PermBtn, nút `grades`) mở báo cáo "course-grades" theo mẫu ACADEMIC RECORD: No, Student ID, Full Name, DOB, Total (= A1+A2+A3+A4), Grade, Note; kèm môn, khóa, quý và giảng viên; xem và xuất PDF.
   Nút icon MarkSheet (nút `mark_sheet`) tải ngay file Excel MarkSheet của khóa (không hộp thoại): Student ID, ID Stage 2 / A1-A4 / Grade để trống, Full Name, Class, Email, DOB, Company, Position lấy từ tbl_student.obj_json; gọi /api/course/mark-sheet.
   Nút icon Import grades (nút `import_grades`) chọn file MarkSheet (.xlsx) đã nhập tay A1-A4 / Grade rồi ghi ngược vào tbl_grade của khóa theo Student ID (A1-A4 vào obj_json.objResult, Grade vào obj_json.Grade);
-  ô điểm trống thì giữ điểm cũ. Tên khóa ở ô B1 của file phải trùng khóa đang chọn, sai khóa thì không import gì và báo lại; Student ID không thuộc khóa thì bỏ qua dòng đó. Gọi /api/course/import-grades.
+  ô điểm trống thì giữ điểm cũ. Grade: ô Grade có giá trị (kể cả FNS / FCD / CF do admin nhập) thì lấy đúng giá trị đó; ô trống hoặc file không có cột Grade thì app tự tính từ tổng A1-A4 (HD >= 85, D >= 75, C >= 65, P >= 50, F < 50). Tên khóa ở ô B1 của file phải trùng khóa đang chọn, sai khóa thì không import gì và báo lại; Student ID không thuộc khóa thì bỏ qua dòng đó. Gọi /api/course/import-grades.
   Thứ tự icon ở cột Actions: Edit, Students, Grades, Exam list, MarkSheet, Import grades.
   Dữ liệu đi qua /api/course/create (server kiểm tra quyền menu Create Course, domain và môn học).
 -->
@@ -379,6 +380,10 @@
         <v-card-text>
           <p>
             {{ gradeResult.updated }} student(s) updated, {{ gradeResult.skipped.length }} row(s) skipped<template v-if="gradeResult.blank">, {{ gradeResult.blank }} row(s) without grades</template>.
+          </p>
+          <p v-if="gradeResult.autoGraded?.length" class="hint">
+            {{ gradeResult.autoGraded.length }} grade(s) were calculated automatically from A1-A4
+            <template v-if="!gradeResult.hasGradeColumn">(the file has no Grade column)</template>.
           </p>
           <ul v-if="gradeResult.skipped.length" class="import-skipped">
             <li v-for="s in gradeResult.skipped" :key="`${s.row}-${s.mssv}`">

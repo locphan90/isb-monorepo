@@ -247,7 +247,22 @@ export const checkLecturerRates = (lecturers, allowed, previous = new Map()) => 
   return ''
 }
 
-// Kiểm tra dữ liệu SỬA khóa: chỉ hệ số, PIC và giảng viên được sửa (tên, môn, quý, Rate không đổi)
+// Cột tbl_course.rate đi theo Rate / giờ của giảng viên ĐẦU TIÊN trong danh sách: khi sửa khóa mà Rate của giảng viên đầu tiên đổi
+// (so với giảng viên đầu tiên đang lưu) thì cột rate của khóa đổi theo. Chỉ xét giảng viên đầu tiên, các giảng viên sau không ảnh hưởng.
+// previous / next: [{ cost_up }] danh sách giảng viên trước / sau khi sửa; currentRate: cột rate hiện có.
+// Trả về Rate mới của khóa, hoặc null nếu không cần đổi (không còn giảng viên, Rate của giảng viên đầu không đổi, Rate không dương hoặc đã bằng cột rate).
+export const nextCourseRate = (previous, next, currentRate = null) => {
+  const after = Array.isArray(next) ? next[0] : null
+  if (!after) return null
+  const v = Number(after.cost_up)
+  if (!Number.isFinite(v) || v <= 0) return null
+  const before = Array.isArray(previous) ? previous[0] : null
+  if (before && Number(before.cost_up) === v) return null
+  if (currentRate !== null && currentRate !== undefined && Number(currentRate) === v) return null
+  return v
+}
+
+// Kiểm tra dữ liệu SỬA khóa: chỉ hệ số, PIC và giảng viên được sửa (tên, môn, quý không đổi; các Rate đã chụp lúc tạo khóa không đổi)
 export const validateCourseUpdate = (p) => checkCoef(p.coef) || checkPic(p.pic) || checkLecturers(p.lecturers)
 
 // Rate hợp lệ của một môn tại một quý, lấy từ danh sách Rate của domain (list_rates: [{ id, objJson }]).

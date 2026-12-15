@@ -43,14 +43,15 @@ const toCourseLecturerJson = (l) => ({
   other_costs: (l.other_costs || []).map(toOtherCostJson)
 })
 
-// Rate của khóa để hiện ở danh sách / hộp thoại: nhiều Rate nối bằng ' / '; khóa cũ (chưa có danh sách) dùng cột rate; '' nếu chưa có
+// Rate của khóa để hiện ở danh sách / hộp thoại: cột rate của khóa (đi theo Rate của giảng viên đầu tiên, đổi khi sửa khóa);
+// khóa chưa có cột rate thì nối các Rate đã chụp lúc tạo khóa bằng ' / '; '' nếu chưa có gì
 export const courseRatesText = (c) => {
-  if (c?.rates?.length) return c.rates.map((r) => formatAmount(r.rate)).join(' / ')
-  return c?.rate == null ? '' : formatAmount(c.rate)
+  if (c?.rate != null) return formatAmount(c.rate)
+  return c?.rates?.length ? c.rates.map((r) => formatAmount(r.rate)).join(' / ') : ''
 }
 
-// Rate mặc định của giảng viên trong khóa đã có: Rate chọn đầu tiên, không có thì cột rate cũ
-export const courseDefaultRate = (c) => c?.rates?.[0]?.rate ?? c?.rate ?? 0
+// Rate mặc định của giảng viên mới thêm vào khóa đã có: cột rate của khóa, không có thì Rate đã chụp đầu tiên
+export const courseDefaultRate = (c) => c?.rate ?? c?.rates?.[0]?.rate ?? 0
 
 // Các mức Rate / giờ để chọn cho giảng viên của khóa (hộp thoại Edit): [{ rate, note }], bỏ trùng số tiền (giữ cái đứng trước).
 // validRates = các Rate hợp lệ của loại môn + quý của khóa (API /api/course/edit-rates, cùng danh sách với form tạo khóa);

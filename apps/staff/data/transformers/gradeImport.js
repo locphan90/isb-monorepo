@@ -28,16 +28,24 @@ export const parseScoreCell = (v) => {
   return Number.isFinite(n) ? { value: n } : { error: true }
 }
 
+// Các hạng điểm của app. HD, D, C, P, F do APP tự điền theo tổng A1..A4 (hàm SQL calc_grade: >= 85 HD, >= 75 D, >= 65 C, >= 50 P, còn lại F);
+// FNS, FCD, CF do ADMIN nhập sẵn ở cột Grade của file import (app không tự tính chúng).
+export const GRADE_CODES = ['HD', 'D', 'C', 'P', 'F', 'FNS', 'FCD', 'CF']
+// Hạng gõ không phân biệt hoa thường (hd, Fns...) -> viết hoa chuẩn; giá trị khác giữ nguyên như đã gõ
+const canonicalGrade = (t) => (GRADE_CODES.includes(t.toUpperCase()) ? t.toUpperCase() : t)
+
 // Ô Grade -> { blank: true } | { value: chuỗi } | { error: true }
 export const parseGradeCell = (v) => {
   if (v === null || v === undefined) return { blank: true }
   const t = String(v).trim()
   if (t === '') return { blank: true }
-  return t.length <= GRADE_IMPORT_GRADE_MAX ? { value: t } : { error: true }
+  return t.length <= GRADE_IMPORT_GRADE_MAX ? { value: canonicalGrade(t) } : { error: true }
 }
 
 // rows: [{ row, mssv, A1, A2, A3, A4, Grade }] (giá trị thô của ô) ->
-//   { updates: [{ row, mssv, scores: { A1?, ... }, grade? }], skipped: [{ row, mssv, reason }], blank }
+//   { updates: [{ row, mssv, scores: { A1?, ... }, grade?, autoGrade? }], skipped: [{ row, mssv, reason }], blank }
+// - Grade: ô Grade có giá trị (kể cả FNS / FCD / CF do admin nhập) thì ghi đúng giá trị đó (grade). Ô Grade trống HOẶC file không có cột Grade
+//   mà dòng có điểm thì autoGrade = true: hàm SQL tự tính hạng từ tổng A1..A4 (điểm trong file cộng điểm đang lưu của các ô để trống).
 // - Ô trống: giữ nguyên điểm đang có trong DB (chỉ ô có giá trị mới được ghi).
 // - Dòng trống hết cả A1..A4 và Grade: không tính là lỗi, chỉ đếm vào `blank`.
 // - Dòng sai (MSSV trống / trùng trong file, điểm không phải số, Grade quá dài): bỏ qua dòng đó và nói rõ lý do.
@@ -69,6 +77,7 @@ export const buildGradeImport = (rows) => {
 
     const u = { row: r.row, mssv, scores }
     if (!g.blank) u.grade = g.value
+    else if (Object.keys(scores).length) u.autoGrade = true
     updates.push(u)
   }
   return { updates, skipped, blank }
@@ -81,7 +90,7 @@ const ERROR_MESSAGES = {
   FILE_TOO_LARGE: 'The file is too large.',
   FILE_UNREADABLE: 'The file could not be read. Please use the .xlsx file exported from the MarkSheet button.',
   FILE_FORMAT_INVALID: 'This is not a MarkSheet file: cell A1 must be "Course" and B1 the course name.',
-  FILE_HEADER_INVALID: 'The header row (row 2) must contain these columns: Student ID, A1, A2, A3, A4, Grade.',
+  FILE_HEADER_INVALID: 'The header row (row 2) must contain these columns: Student ID, A1, A2, A3, A4 (Grade is optional).',
   FILE_TOO_MANY_ROWS: 'The file has too many rows.',
   COURSE_NOT_FOUND: 'This course no longer exists. Please reload the list.',
   FORBIDDEN: 'You do not have permission to do this.',

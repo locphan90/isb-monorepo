@@ -4,8 +4,11 @@
 //   - Tên khóa ở ô B1 của file phải TRÙNG tên khóa đang chọn; khác thì KHÔNG import gì cả (COURSE_MISMATCH, kèm tên khóa trong file).
 //   - Khớp từng dòng theo Student ID (MSSV) với tbl_grade của khóa; MSSV không thuộc khóa thì bỏ qua dòng đó.
 //   - Ô điểm trống = giữ nguyên điểm cũ; chỉ ô có giá trị mới ghi đè. A1..A4 ghi vào obj_json.objResult, Grade ghi vào obj_json.Grade.
+//   - Grade: ô Grade có giá trị (kể cả FNS / FCD / CF do admin nhập) thì lấy đúng giá trị đó. Ô Grade trống hoặc file KHÔNG có cột Grade thì
+//     app tự tính từ tổng A1..A4 (HD >= 85, D >= 75, C >= 65, P >= 50, F < 50; hàm SQL calc_grade) và GHI ĐÈ Grade cũ
+//     (kể cả FNS / FCD / CF của lần import trước; muốn giữ thì nhập lại ở ô Grade của file).
 // Quyền: menu Create Course + nút import_grades; khóa phải thuộc domain của user.
-// Trả về: { courseName, total, updated, blank, skipped: [{ row, mssv, reason }] } (row = số dòng trong file).
+// Trả về: { courseName, total, updated, blank, hasGradeColumn, autoGraded: [{ mssv, grade }], skipped: [{ row, mssv, reason }] } (row = số dòng trong file).
 import { COURSE_MENU_KEY, COURSE_BUTTONS, GRADE_IMPORT_MAX_BYTES } from '~/data/schemas/courseSchema'
 import { sameCourseName, buildGradeImport } from '~/data/transformers/gradeImport'
 import { loadActiveCourse, assertCourseInDomain, parseCourseId } from '../../utils/courseSchedule'
@@ -40,14 +43,21 @@ export default defineEventHandler(async (event) => {
   const { updates, skipped, blank } = buildGradeImport(sheet.rows)
 
   let updated = 0
+  let autoGraded = []
   if (updates.length) {
     const result = await rpcOrThrow(event, 'import_course_grades', {
       p_course_id: courseId,
-      p_rows: updates.map((u) => ({ mssv: u.mssv, scores: u.scores, ...(u.grade !== undefined ? { grade: u.grade } : {}) })),
+      p_rows: updates.map((u) => ({
+        mssv: u.mssv,
+        scores: u.scores,
+        ...(u.grade !== undefined ? { grade: u.grade } : {}),
+        ...(u.autoGrade ? { auto_grade: true } : {}),
+      })),
       p_user: access.email,
     })
     const matched = new Set((result?.matched || []).map(String))
     updated = matched.size
+    autoGraded = Array.isArray(result?.graded) ? result.graded : []
     // MSSV không có trong khóa (hoặc dòng điểm đã hủy): báo lại theo số dòng của file
     for (const u of updates) {
       if (!matched.has(u.mssv)) skipped.push({ row: u.row, mssv: u.mssv, reason: 'This student is not in this course.' })
@@ -55,5 +65,5 @@ export default defineEventHandler(async (event) => {
   }
 
   skipped.sort((a, b) => a.row - b.row)
-  return { courseName: course.courseName, total: sheet.rows.length, updated, blank, skipped }
+  return { courseName: course.courseName, total: sheet.rows.length, updated, blank, hasGradeColumn: sheet.hasGradeColumn, autoGraded, skipped }
 })

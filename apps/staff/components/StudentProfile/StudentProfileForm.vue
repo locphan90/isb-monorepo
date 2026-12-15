@@ -1,19 +1,3 @@
-<!--
-  components/StudentProfile/StudentProfileForm.vue
-
-  Form nhập liệu DÙNG CHUNG cho cả trang Add Student và action Edit Student
-  (trong StudentActionModal.vue) — luôn hiện TOÀN BỘ field theo
-  packages/core/data/schemas/studentProfileSchema.js (không phụ thuộc cấu hình hiển thị theo
-  phòng ban ở Setting — Setting chỉ quyết định XEM cái gì, không giới hạn
-  NHẬP cái gì).
-
-  Cách hoạt động: `modelValue` (obj_json) được SỬA TRỰC TIẾP (mutate in
-  place) khi user nhập — giống PermissionTree, tránh phải v-model từng
-  field một. Component cha chỉ cần đọc lại object này lúc Lưu/Tạo mới.
-
-  Dùng:
-    <StudentProfileForm :model-value="objJson" />
--->
 <template>
   <div class="profile-form">
     <div v-for="g in visibleGroups" :key="g.key" class="form-section">

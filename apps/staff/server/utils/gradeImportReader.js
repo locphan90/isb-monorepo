@@ -1,6 +1,7 @@
 // Đọc file MarkSheet (.xlsx) đã nhập điểm tay: dòng 1 "Course | <tên khóa>", dòng 2 là tiêu đề cột, từ dòng 3 mỗi sinh viên một dòng.
-// Trả về { courseName, rows: [{ row, mssv, A1, A2, A3, A4, Grade }] } (giá trị thô của ô, kiểm tra ở data/transformers/gradeImport.js).
+// Trả về { courseName, hasGradeColumn, rows: [{ row, mssv, A1, A2, A3, A4, Grade }] } (giá trị thô của ô, kiểm tra ở data/transformers/gradeImport.js).
 // Cột tìm theo TÊN tiêu đề (không theo vị trí) nên người dùng thêm / đổi chỗ cột vẫn import được.
+// Bắt buộc có Student ID, A1..A4; cột Grade KHÔNG bắt buộc (file không có cột Grade thì mọi dòng có điểm sẽ được app tự tính Grade).
 import ExcelJS from 'exceljs'
 import { GRADE_IMPORT_MAX_ROWS } from '~/data/schemas/courseSchema'
 
@@ -19,7 +20,8 @@ const cellValue = (v) => {
   return v
 }
 
-const NEEDED = { mssv: 'student id', A1: 'a1', A2: 'a2', A3: 'a3', A4: 'a4', Grade: 'grade' }
+const NEEDED = { mssv: 'student id', A1: 'a1', A2: 'a2', A3: 'a3', A4: 'a4' }
+const OPTIONAL = { Grade: 'grade' } // không có cột này thì Grade của mọi dòng coi như trống
 
 export const readGradeSheet = async (buffer) => {
   const wb = new ExcelJS.Workbook()
@@ -47,6 +49,7 @@ export const readGradeSheet = async (buffer) => {
     if (!header.has(title)) throw bad('FILE_HEADER_INVALID')
     col[key] = header.get(title)
   }
+  for (const [key, title] of Object.entries(OPTIONAL)) col[key] = header.get(title) // undefined nếu file không có cột
   if (ws.rowCount - 2 > GRADE_IMPORT_MAX_ROWS) throw bad('FILE_TOO_MANY_ROWS')
 
   const rows = []
@@ -54,12 +57,12 @@ export const readGradeSheet = async (buffer) => {
     const row = ws.getRow(r)
     const item = { row: r }
     let any = false
-    for (const key of Object.keys(NEEDED)) {
-      const v = cellValue(row.getCell(col[key]).value)
+    for (const key of [...Object.keys(NEEDED), ...Object.keys(OPTIONAL)]) {
+      const v = col[key] ? cellValue(row.getCell(col[key]).value) : null
       item[key] = v
       if (v !== null && String(v).trim() !== '') any = true
     }
     if (any) rows.push(item) // dòng trống hoàn toàn thì bỏ
   }
-  return { courseName, rows }
+  return { courseName, rows, hasGradeColumn: !!col.Grade }
 }

@@ -1,15 +1,17 @@
 // Sửa khóa học. body: { id, domain, coef, pic, lecturers }
-// - Chỉ sửa được hệ số (coef), PIC và giảng viên. Tên khóa, môn, quý / ngày và Rate giữ nguyên: tên khóa là khóa nối với lịch học
-//   và đăng ký của sinh viên, Rate là giá trị đã chụp lúc tạo khóa.
+// - Chỉ sửa được hệ số (coef), PIC và giảng viên. Tên khóa, môn, quý / ngày giữ nguyên: tên khóa là khóa nối với lịch học
+//   và đăng ký của sinh viên. Các Rate đã chụp lúc tạo khóa (obj_rate) cũng giữ nguyên.
+// - Cột tbl_course.rate đi theo Rate / giờ của giảng viên ĐẦU TIÊN: khi Rate của giảng viên đầu tiên đổi thì cột rate của khóa đổi theo
+//   (nextCourseRate). Chỉ giảng viên đầu tiên mới làm đổi cột rate; Rate của các giảng viên sau không ảnh hưởng.
 // - Quyền: menu Create Course + nút `edit`. Khóa phải còn dùng và thuộc domain của user (domain do server xác nhận).
 // - PIC phải nằm trong danh sách PIC của domain (hoặc giữ nguyên giá trị đang có); '' = bỏ PIC.
 // - Giảng viên: email phải là giảng viên đang hoạt động (hoặc đã có sẵn trong khóa); tên lấy từ DB, không lấy từ client.
-//   Sửa được cả ngày dạy và chi phí khác của từng giảng viên. Rate đã chọn của khóa không đổi.
+//   Sửa được cả ngày dạy và chi phí khác của từng giảng viên.
 // - Rate / giờ của từng giảng viên phải là một trong các Rate hợp lệ của loại môn + quý của khóa (hoặc Rate đã chụp lúc tạo khóa), không nhập tay;
 //   giá trị đang lưu của giảng viên đó vẫn được giữ.
 import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY, COURSE_BUTTONS } from '~/data/schemas/courseSchema'
-import { validateCourseUpdate, distinctRateAmounts, checkLecturerRates } from '~/data/transformers/courseRules'
+import { validateCourseUpdate, distinctRateAmounts, checkLecturerRates, nextCourseRate } from '~/data/transformers/courseRules'
 
 export default defineEventHandler(async (event) => {
   const { email } = await requireAdminAccess(event, COURSE_MENU_KEY, COURSE_BUTTONS.EDIT)
@@ -56,9 +58,15 @@ export default defineEventHandler(async (event) => {
     start: toDateOnly(current.start_date), end: toDateOnly(current.end_date),
   })
 
+  // Cột rate của khóa theo Rate / giờ của giảng viên đầu tiên: chỉ đổi khi Rate của giảng viên đầu tiên đổi (nextCourseRate)
+  const rate = nextCourseRate(courseLecturersOf(current), lecturers, current.rate)
+
   const { data: saved, error } = await admin
     .from('tbl_course')
-    .update({ coef: Number(body.coef), pic: pic || null, obj_lecturer: lecturers, updated_at: new Date().toISOString() })
+    .update({
+      coef: Number(body.coef), pic: pic || null, obj_lecturer: lecturers, updated_at: new Date().toISOString(),
+      ...(rate !== null ? { rate } : {}),
+    })
     .eq('id', id)
     .eq('i_status', STATUS.ACTIVE)
     .select(COURSE_LIST_COLUMNS)
