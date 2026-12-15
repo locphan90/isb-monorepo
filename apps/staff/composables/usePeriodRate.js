@@ -24,7 +24,7 @@ export const usePeriodRate = (kind) => {
     createRate: async (domain, form, existingRows = []) => {
       const err = validatePeriodRateForm(kind, form)
       if (err) throw new Error(err)
-      if (findPeriodRateOverlap(existingRows, form)) throw new Error(periodRateErrorMessage({ message: 'RATE_OVERLAP' }))
+      // if (findPeriodRateOverlap(existingRows, form)) throw new Error(periodRateErrorMessage({ message: 'RATE_OVERLAP' }))
       return await wrap(() => repo.create(kind, domain, form))
     },
 
