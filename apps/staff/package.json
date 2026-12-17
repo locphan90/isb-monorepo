@@ -32,6 +32,7 @@
     "vuetify": "^4.1.12",
     "ws": "^8.21.3"
   },
+  
   "devDependencies": {
     "@mdi/font": "^7.4.47",
     "@types/ws": "^8.18.1",

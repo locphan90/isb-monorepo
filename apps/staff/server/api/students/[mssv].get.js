@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
 
   const row = await rpcOrThrow(event, 'get_student', { p_mssv: mssv })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
+  await assertStudentDomain(event, row)
   // Chỉ thấy hồ sơ có status trong phạm vi của menu (vd Registrar không mở được application bằng đường dẫn trực tiếp)
   const [lo, hi] = getMenuStatusScope(menuKey)
   if (!(row.i_status >= lo && row.i_status <= hi)) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })

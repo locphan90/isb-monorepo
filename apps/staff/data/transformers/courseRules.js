@@ -2,7 +2,7 @@
 // lẫn server (kiểm tra lại, dựng tên) nên import tương đối PHẢI có đuôi .js.
 import { isQuarter } from './subjectTransformer.js'
 import {
-  COURSE_LECTURER_ROLES, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS
+  COURSE_LECTURER_ROLES, COURSE_INDIVIDUAL_PAYMENT, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS
 } from '../schemas/courseSchema.js'
 import { PROGRAMS_BY_DOMAIN } from '../schemas/subjectSchema.js'
 
@@ -162,6 +162,8 @@ const checkLecturers = (list) => {
   for (const l of lecturers) {
     if (!str(l?.email).includes('@') || !str(l?.name)) return 'Please select a lecturer for every row.'
     if (!COURSE_LECTURER_ROLES.includes(l.role)) return 'Invalid lecturer role.'
+    // Individual Payment: Yes / No; client cũ không gửi thì coi là No
+    if (l.individual_payment !== undefined && l.individual_payment !== null && !COURSE_INDIVIDUAL_PAYMENT.includes(l.individual_payment)) return 'Invalid individual payment value.'
     for (const k of ['cost_up', 'cost_qty', 'noofsection']) {
       const v = Number(l[k])
       if (!Number.isFinite(v) || v < 0 || v > MAX_NUMBER) return 'Lecturer hourly rate, hours and sessions must be 0 or more.'

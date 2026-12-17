@@ -58,14 +58,14 @@
       <!-- Cây phân quyền: không có System và Access management (chỉ SYS / SYSADMIN cấp được, ở User Manager) -->
       <div v-if="currentUser" class="form-card permissions-card">
         <div class="section-heading">Permissions</div>
-        <PermissionTree :permissions="form.permissions" :exclude-keys="EXCLUDED_MENU_ROOTS" />
+        <PermissionTree :permissions="form.permissions" :exclude-keys="EXCLUDED_MENU_ROOTS" :domains="userDomains" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { menuItems } from '~/config/menu.js'
+import { menuItems, parseDomainList } from '~/config/menu.js'
 import { STATUS } from '#core/data/schemas/recordStatus'
 import { EXCLUDED_MENU_ROOTS } from '~/data/schemas/accessMenuSchema.js'
 import { excludedMenuKeys, stripExcludedPermissions } from '~/data/transformers/accessMenu.js'
@@ -87,6 +87,9 @@ const form = reactive({
   role: { Name: '', Rank: '', Domain: '' },
   permissions: {}, // cây phân quyền (không gồm System / Access management) -> arr_json.PERMISSIONS
 })
+
+// Domain của user đang chọn (cột Domain, có thể nhiều domain): cây quyền chỉ hiện menu thuộc các domain này
+const userDomains = computed(() => parseDomainList(form.role.Domain))
 
 // Ghi lại cây quyền, xoá hết key cũ trước. Giữ nguyên identity của object reactive để PermissionTree không mất liên kết.
 function fillPermissions(tree) {

@@ -1,6 +1,6 @@
 // Hàm thuần cho form Create Course: không đụng Vue / Supabase
 // Quy tắc đặt tên, quý và kiểm tra dữ liệu nằm ở courseRules.js (dùng chung với server)
-import { emptyCourseLecturer } from '../schemas/courseSchema.js'
+import { emptyCourseLecturer, normalizeIndividualPayment } from '../schemas/courseSchema.js'
 import { validateCoursePayload, validateCourseUpdate, isValidProgram, resolveProgram } from './courseRules.js'
 import { formatAmount } from './subjectTransformer.js'
 
@@ -38,6 +38,7 @@ const toCourseLecturerJson = (l) => ({
   cost_up: num(l.cost_up),
   cost_qty: num(l.cost_qty),
   noofsection: num(l.noofsection),
+  individual_payment: normalizeIndividualPayment(l.individual_payment),
   start_date: String(l.start_date || '').trim(),
   end_date: String(l.end_date || '').trim(),
   other_costs: (l.other_costs || []).map(toOtherCostJson)
@@ -83,6 +84,7 @@ export const courseToEditForm = (c) => {
           cost_up: num(l.cost_up),
           cost_qty: num(l.cost_qty),
           noofsection: num(l.noofsection),
+          individual_payment: normalizeIndividualPayment(l.individual_payment),
           start_date: l.start_date || defaults.start_date,
           end_date: l.end_date || defaults.end_date,
           other_costs: (l.other_costs || []).map(o => ({ ...o }))

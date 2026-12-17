@@ -3,6 +3,7 @@
 // Cấu trúc obj_json của tbl_grade: { Q, Grade, objResult: { A1, A2, A3, A4, Mdl, Coef, MonRetake } } (giống báo cáo course-grades).
 import { isValidMssv } from '~/data/transformers/studentJson'
 import { defineReport } from './defineReport'
+import { assertStudentDomain } from '../studentDomain'
 import { requireStudentAccess } from '../students'
 
 const GRADES_ACTION = 'view_grades' // khớp key action trong data/schemas/studentActions.js
@@ -66,6 +67,8 @@ export const studentGrades = defineReport({
     if (!isValidMssv(params.mssv)) throw createError({ statusCode: 400, statusMessage: 'INVALID_PARAMS' })
     const row = await rpcOrThrow(event, 'get_student', { p_mssv: params.mssv })
     if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
+
+    await assertStudentDomain(event, row)
 
     const profile = row.obj_json?.objProfile || {}
     const fullName = String(profile.FullName || row.obj_json?.FullName || '').trim()

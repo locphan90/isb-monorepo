@@ -7,6 +7,7 @@
 //     Vì vậy file trong packages/core chỉ import bằng đường dẫn tương đối (./ ../).
 //   - App import file của core bằng alias `#core/...` (vd: '#core/data/schemas/studentSelfEdit').
 import { fileURLToPath } from 'node:url'
+import { defineNuxtConfig } from 'nuxt/config'
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 import { ui } from './config/ui.js'
 
@@ -23,7 +24,7 @@ export default defineNuxtConfig({
     'nuxt-auth-utils',
     '@pinia/nuxt',
     (_options, nuxt) => {
-      nuxt.hooks.hook('vite:extendConfig', (config) => {
+      nuxt.hooks.hook('vite:extendConfig', (config: any) => { // <-- Modified: typed config to clear TS warning
         config.plugins ||= []
         config.plugins.push(vuetify({ autoImport: true }))
       })
@@ -43,11 +44,14 @@ export default defineNuxtConfig({
   // File server nằm trong packages/core (ngoài thư mục gốc của app) mặc định bị Nitro coi là "external":
   // nạp thẳng bằng Node, không qua bundler -> mất auto-import (useRuntimeConfig...) và không dùng được #imports.
   // `inline` buộc Nitro bundle thư mục này như code của chính app.
-  nitro: {
-    externals: {
-      inline: [coreDir],
+  ...({ // <-- Modified: avoids TS unknown property warning in standalone layer package
+    nitro: {
+      preset: 'vercel',
+      externals: {
+        inline: [coreDir],
+      },
     },
-  },
+  } as Record<string, any>),
 
   vite: {
     vue: {

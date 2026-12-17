@@ -18,9 +18,7 @@ logs
 .DS_Store
 .fleet
 .idea
-
 # Local env files (KHÔNG commit key thật)
 .env
 .env.*
-!.env.example
 sql

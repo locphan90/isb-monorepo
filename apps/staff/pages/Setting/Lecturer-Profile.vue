@@ -36,7 +36,7 @@
         <table class="lecturers">
           <thead>
             <tr>
-              <th>Full Name</th><th>Phone No</th><th>ID No</th><th>Nationality</th><th>Highest Degree</th><th>Major</th><th>Status</th>
+              <th>Full Name</th><th>Phone No</th><th>ID No</th><th>Nationality</th><th>Highest Degree</th><th>Major</th>
               <th class="col-actions">Actions</th>
             </tr>
           </thead>
@@ -48,7 +48,6 @@
               <td>{{ r.nationality || '—' }}</td>
               <td class="nowrap">{{ r.highestDegree || '—' }}</td>
               <td>{{ r.major || '—' }}</td>
-              <td><span class="status" :class="r.status === LECTURER_STATUS.RETIRED ? 'retired' : 'active'">{{ LECTURER_STATUS_LABEL[r.status] }}</span></td>
               <td class="col-actions">
                 <!-- Nút dạng icon, rê chuột hiện tên. Bọc span để tooltip bám được vào PermBtn (nút ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
                 <v-tooltip v-for="a in rowActions(r)" :key="a.btnKey + a.label" :text="a.tip" location="top">

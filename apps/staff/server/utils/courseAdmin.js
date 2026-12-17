@@ -14,6 +14,7 @@ export const courseLecturersOf = (row) =>
       cost_up: num(l.cost_up),
       cost_qty: num(l.cost_qty),
       noofsection: num(l.noofsection),
+      individual_payment: l.individual_payment === 'Yes' ? 'Yes' : 'No', // dòng cũ chưa có thì là 'No'
       start_date: String(l.start_date || '').slice(0, 10),
       end_date: String(l.end_date || '').slice(0, 10),
       other_costs: (Array.isArray(l.other_costs) ? l.other_costs : []).map((c) => ({

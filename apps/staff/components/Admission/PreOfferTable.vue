@@ -118,6 +118,13 @@ async function load() {
 
 onMounted(load)
 
+// Đổi domain ở header thì tải lại danh sách từ trang 1
+const userStore = useUserStore()
+watch(() => userStore.user.domain, () => {
+  page.value = 1
+  load()
+})
+
 function onSearchEnter() {
   page.value = 1
   load()

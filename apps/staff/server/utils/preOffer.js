@@ -16,6 +16,7 @@ export const requirePreOfferAccess = async (event, buttonKey = null) => {
 export const loadPreOfferRow = async (event, id, buttonKey) => {
   const row = await rpcOrThrow(event, 'get_student_by_id', { p_id: parseSubjectId(id) })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
+  await assertStudentDomain(event, row)
   if (!isPrembaStatus(row.i_status) || !preOfferActionAllowedForStatus(buttonKey, row.i_status)) {
     throw createError({ statusCode: 409, statusMessage: 'PRE_OFFER_STATUS_NOT_ALLOWED' })
   }

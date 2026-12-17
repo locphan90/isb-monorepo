@@ -1,7 +1,7 @@
 <!--
   Khối nhập giảng viên / trợ giảng của một khóa (dùng ở form Create Course và hộp thoại sửa khóa).
   v-model = mảng dòng (xem emptyCourseLecturer ở courseSchema.js):
-    { lecturer: { email, name } | null, role, cost_up, cost_qty, noofsection, start_date, end_date, other_costs: [{ type, unit, unit_price, qty }] }
+    { lecturer: { email, name } | null, role, cost_up, cost_qty, noofsection, individual_payment: 'Yes' | 'No', start_date, end_date, other_costs: [{ type, unit, unit_price, qty }] }
   Props:
     options      [{ email, name }]  danh sách giảng viên để chọn
     defaults     { cost_up, start_date, end_date }  giá trị mặc định cho dòng mới (Rate đã chọn của khóa, ngày đầu / cuối của khóa)
@@ -19,8 +19,9 @@
     </div>
 
     <div v-for="(l, i) in modelValue" :key="i" class="lecturer-card">
-      <v-row align="center" density="compact">
-        <v-col cols="12" md="3">
+      <!-- Hàng chính của giảng viên (CSS grid, một dòng ở màn hình rộng): Rate rộng hơn, Teaching hours và Sessions nhỏ lại để đủ chỗ hiện số tiền -->
+      <div class="lecturer-main">
+        <div class="c-lecturer">
           <v-autocomplete
             v-model="l.lecturer"
             :items="options"
@@ -30,10 +31,10 @@
             label="Lecturer"
             no-data-text="No lecturers yet. Add them in Lecturer Profile"
           />
-        </v-col>
-        <v-col cols="6" md="2"><v-select v-model="l.role" :items="COURSE_LECTURER_ROLES" label="Role" /></v-col>
-        <v-col cols="6" md="2">
-          <!-- Chỉ chọn trong các Rate đã định sẵn của khóa -->
+        </div>
+        <div class="c-role"><v-select v-model="l.role" :items="COURSE_LECTURER_ROLES" label="Role" /></div>
+        <div class="c-rate">
+          <!-- Chỉ chọn trong các Rate đã định sẵn của khóa. Trong dropdown hiện kèm giai đoạn hiệu lực, còn trong ô chỉ hiện số tiền cho gọn -->
           <v-select
             v-model="l.cost_up"
             :items="rateItemsFor(l)"
@@ -41,20 +42,25 @@
             :loading="rateLoading"
             :placeholder="rateOptions.length ? undefined : 'No rate'"
             label="Rate (per hour)"
-          />
-        </v-col>
-        <v-col cols="6" md="2">
+          >
+            <!-- Dùng thẳng giá trị của dòng (l.cost_up), KHÔNG dựa vào hình dạng của `item` trong slot: Vuetify 4 truyền item gốc (không có .raw)
+                 và truyền {} khi giá trị đang lưu không nằm trong danh sách (khóa cũ) -->
+            <template #selection><span v-if="Number(l.cost_up) > 0" class="rate-selected">{{ formatAmount(l.cost_up) }}</span></template>
+          </v-select>
+        </div>
+        <div class="c-hours">
           <v-text-field v-model.number="l.cost_qty" type="number" min="0" step="0.5" label="Teaching hours" />
-        </v-col>
-        <v-col cols="6" md="2"><v-text-field v-model.number="l.noofsection" type="number" min="0" label="Sessions" /></v-col>
-        <v-col cols="12" md="1">
+        </div>
+        <div class="c-sessions"><v-text-field v-model.number="l.noofsection" type="number" min="0" label="Sessions" /></div>
+        <div class="c-remove">
           <v-btn size="small" variant="text" color="error" :disabled="modelValue.length === 1" @click="remove(i)">Remove</v-btn>
-        </v-col>
-      </v-row>
+        </div>
+      </div>
 
       <v-row density="compact">
         <v-col cols="6" md="3"><v-text-field v-model="l.start_date" type="date" label="Start date" /></v-col>
         <v-col cols="6" md="3"><v-text-field v-model="l.end_date" type="date" label="End date" /></v-col>
+        <v-col cols="6" md="3"><v-select v-model="l.individual_payment" :items="COURSE_INDIVIDUAL_PAYMENT" label="Individual Payment" /></v-col>
       </v-row>
 
       <!-- Chi phí khác trả cho giảng viên (ngoài lương dạy): Per Diem, Air Ticket, Other -->
@@ -87,7 +93,7 @@
 
 <script setup>
 import {
-  COURSE_LECTURER_ROLES, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_COST_UNIT_BY_TYPE, COURSE_MAX_OTHER_COSTS,
+  COURSE_LECTURER_ROLES, COURSE_INDIVIDUAL_PAYMENT, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_COST_UNIT_BY_TYPE, COURSE_MAX_OTHER_COSTS,
   emptyCourseLecturer, emptyOtherCost
 } from '~/data/schemas/courseSchema'
 import { formatAmount } from '~/data/transformers/subjectTransformer'
@@ -130,6 +136,14 @@ const onTypeChange = (c) => {
 .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
 .label { font-size: 0.9rem; font-weight: 600; color: #64748b; }
 .hint { font-size: 0.8rem; color: #64748b; }
+.lecturer-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: center; }
+.lecturer-main .c-lecturer, .lecturer-main .c-remove { grid-column: 1 / -1; }
+.rate-selected { white-space: nowrap; }
+/* Màn hình rộng: một dòng. Rate (200px) rộng hơn Teaching hours (112px) và Sessions (92px); ô Lecturer lấy phần còn lại */
+@media (min-width: 960px) {
+  .lecturer-main { grid-template-columns: minmax(160px, 1fr) 160px 200px 112px 92px auto; }
+  .lecturer-main .c-lecturer, .lecturer-main .c-remove { grid-column: auto; }
+}
 .lecturer-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 0.75rem 0.25rem; margin-bottom: 0.75rem; }
 .costs { background: #f8fafc; border-radius: 6px; padding: 0.25rem 0.75rem 0.25rem; margin-bottom: 0.5rem; }
 .costs-head { display: flex; align-items: center; justify-content: space-between; }

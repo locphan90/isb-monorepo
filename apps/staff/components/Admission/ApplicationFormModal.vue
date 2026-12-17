@@ -15,7 +15,9 @@
     <ApplicationFormModal v-model="open" @saved="reload" />                       (thêm mới)
     <ApplicationFormModal v-model="open" :application="row" @saved="reload" />    (sửa)
 
-  - Nút "Update wz ISB Exemption": giữ chỗ theo hình mẫu, CHƯA làm gì.
+  - Hai nút Update làm CÙNG một việc (lưu hồ sơ), chỉ khác số mục Exemption được tick: "Update" tối đa 2 mục, "Update wz ISB Exemption" tối đa 4 mục
+    (EXEMPTION_LIMITS ở data/schemas/applicationForm.js). Chọn dư thì báo lại bằng thông báo và KHÔNG lưu. Server chỉ chặn ở mức tối đa 4.
+  - Ô FOP (ISB / <>ISB, tạm thời) lưu vào objProfile.FOP.
   - Giá trị mặc định (học phí, Amount to Accept...) và danh sách lựa chọn khai ở data/schemas/applicationForm.js.
 -->
 <template>
@@ -69,6 +71,7 @@
           <v-select v-model="form.adhocDiscount" :items="ADHOC_DISCOUNT_OPTIONS" label="Adhoc Discount" hide-details />
           <v-text-field v-model="form.amountToAccept" type="number" min="0" label="Amount to Accept" hide-details />
           <v-checkbox v-model="form.adhocSchedule" label="Adhoc Schedule" hide-details />
+          <v-select v-model="form.fop" :items="FOP_OPTIONS" label="FOP" clearable hide-details />
         </div>
 
         <div class="check-grid">
@@ -86,9 +89,9 @@
       </v-card-text>
 
       <v-card-actions>
-        <v-btn :loading="saving || loadingApp" :disabled="loadingApp" @click="save">Update</v-btn>
-        <!-- Giữ chỗ theo hình mẫu — chưa có chức năng -->
-        <v-btn v-if="!isEdit" color="warning">
+        <!-- Hai nút giống hệt nhau, chỉ khác giới hạn số mục Exemption (Update: 2, Update wz ISB Exemption: 4) -->
+        <v-btn :loading="saving && savingMode === 'standard'" :disabled="loadingApp || saving" @click="save('standard')">Update</v-btn>
+        <v-btn color="warning" :loading="saving && savingMode === 'isb'" :disabled="loadingApp || saving" @click="save('isb')">
           <AppIcon name="mdiAlert" :size="18" class="mr-1" />
           Update wz ISB Exemption
         </v-btn>
@@ -105,11 +108,11 @@
 <script setup>
 import { todayVN } from '#core/data/transformers/scheduleDates'
 import {
-  APPLICATION_CHECK_COLUMNS, GENDER_OPTIONS, ENGLISH_TEST_OPTIONS, ADHOC_DISCOUNT_OPTIONS, SUB_BAND_FIELDS,
+  APPLICATION_CHECK_COLUMNS, GENDER_OPTIONS, ENGLISH_TEST_OPTIONS, ADHOC_DISCOUNT_OPTIONS, SUB_BAND_FIELDS, FOP_OPTIONS,
 } from '~/data/schemas/applicationForm.js'
 import { PROGRAMS_BY_DOMAIN } from '~/data/schemas/subjectSchema.js'
 import {
-  emptyApplicationForm, entryQuarterOptions, checkKey, validateApplicationForm, applicationToStudent, studentToApplication,
+  emptyApplicationForm, entryQuarterOptions, checkKey, validateApplicationForm, validateExemptionLimit, applicationToStudent, studentToApplication,
 } from '~/data/transformers/applicationForm.js'
 
 const props = defineProps({
@@ -136,6 +139,7 @@ const entryQuarters = computed(() => {
 
 const form = reactive(emptyApplicationForm(todayVN()))
 const saving = ref(false)
+const savingMode = ref('standard') // nút đang lưu: 'standard' (Update) | 'isb' (Update wz ISB Exemption)
 
 // Mỗi lần mở: thêm mới -> form trống; sửa -> nạp hồ sơ đầy đủ từ server
 watch(
@@ -167,13 +171,15 @@ function onDialogUpdate(val) {
   if (!saving.value) emit('update:modelValue', val)
 }
 
-async function save() {
-  const error = validateApplicationForm(form)
+// mode: 'standard' = nút Update (tối đa 2 mục Exemption), 'isb' = nút Update wz ISB Exemption (tối đa 4 mục). Còn lại hai nút giống nhau.
+async function save(mode = 'standard') {
+  const error = validateApplicationForm(form) || validateExemptionLimit(form, mode)
   if (error) {
     snackbar.trigger({ message: error, color: 'error' })
     return
   }
 
+  savingMode.value = mode
   saving.value = true
   try {
     if (isEdit.value) {

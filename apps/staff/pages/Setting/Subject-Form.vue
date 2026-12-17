@@ -36,7 +36,6 @@
           @click="create"
         >Add Subject</PermBtn>
         <v-btn variant="text" @click="clearForm">Reset</v-btn>
-        <span class="hint">Domain: <strong>{{ domain || '—' }}</strong></span>
       </div>
     </div>
 

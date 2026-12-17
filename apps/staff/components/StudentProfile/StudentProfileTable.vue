@@ -32,7 +32,7 @@
           <td v-if="canField(menuKey, 'objProfile')">{{ s.obj_json?.objProfile?.Klass }}</td>
           <td v-for="g in booleanGroups" :key="g.key">{{ completedCount(s, g) }}</td>
           <td v-if="menuActions.length" class="actions-cell" @click.stop>
-            <!-- Rê chuột vào icon hiện tên action (giống cột thao tác ở Course-Create). Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
+            <!-- Rê chuột vào icon hiện tên action (giống cột thao tác ở MBA-Create-Course). Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
             <v-tooltip v-for="a in actionsFor(s)" :key="a.key" :text="a.label" location="top">
               <template #activator="{ props: tip }">
                 <span v-bind="tip" class="d-inline-block">
@@ -161,6 +161,13 @@ async function load() {
 
 onMounted(() => {
   loadSettings(props.menuKey)
+  load()
+})
+
+// Đổi domain ở header thì tải lại danh sách từ trang 1
+const userStore = useUserStore()
+watch(() => userStore.user.domain, () => {
+  page.value = 1
   load()
 })
 

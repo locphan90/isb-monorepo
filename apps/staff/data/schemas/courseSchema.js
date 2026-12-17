@@ -5,6 +5,9 @@
 
 export const COURSE_TABLE = 'tbl_course'
 export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft delete (i_status = 0); quy ước chung: core/data/schemas/recordStatus.js
+// Menu Create Course của domain EAP (trang EAP-Create-Course): có node phân quyền và nút RIÊNG, tách khỏi COURSE_MENU_KEY của trang MBA.
+// Nút ở trang EAP: <PermBtn :menu-key="COURSE_EAP_MENU_KEY" btn-key="...">; API của trang EAP: requireAdminAccess(event, COURSE_EAP_MENU_KEY, btn)
+export const COURSE_EAP_MENU_KEY = 'academic-course-create-eap'
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
 export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades' } // nút phân quyền (PermBtn) của menu Create Course
@@ -15,7 +18,11 @@ export const GRADE_IMPORT_MAX_ROWS = 2000              // số dòng sinh viên 
 export const GRADE_IMPORT_SCORE_KEYS = ['A1', 'A2', 'A3', 'A4']
 export const GRADE_IMPORT_GRADE_MAX = 20               // độ dài tối đa của ô Grade
 
-export const COURSE_LECTURER_ROLES = ['Lecturer', 'Teaching assistant']
+export const COURSE_LECTURER_ROLES = ['Lecturer', 'Teaching assistant', 'Co-teach', 'Case Challenge', 'Guest Speaker']
+
+// Individual Payment của từng giảng viên trong khóa: 'Yes' | 'No' (lưu dạng chuỗi trong obj_lecturer; dòng cũ không có thì coi là 'No')
+export const COURSE_INDIVIDUAL_PAYMENT = ['Yes', 'No']
+export const normalizeIndividualPayment = (v) => (v === 'Yes' ? 'Yes' : 'No')
 
 // Chi phí khác trả cho giảng viên (ngoài lương dạy): loại, đơn vị tính, đơn giá và số lượng
 export const COURSE_COST_TYPES = ['Per Diem', 'Air Ticket', 'Other']
@@ -38,6 +45,7 @@ export const emptyCourseLecturer = (defaults = {}) => ({
   cost_up: defaults.cost_up ?? 0, // lương theo giờ (mặc định = Rate đã chọn của khóa)
   cost_qty: 0,     // số giờ dạy
   noofsection: 0,  // số buổi dạy
+  individual_payment: 'No', // Individual Payment: 'Yes' | 'No'
   start_date: defaults.start_date ?? '', // ngày bắt đầu dạy 'YYYY-MM-DD' (mặc định = ngày đầu của khóa)
   end_date: defaults.end_date ?? '',     // ngày kết thúc dạy (mặc định = ngày cuối của khóa)
   other_costs: []  // [{ type, unit, unit_price, qty }]

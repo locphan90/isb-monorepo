@@ -16,6 +16,7 @@ export const normalizeCourseLecturers = async (event, rawList, keepNames = new M
       cost_up: Number(l.cost_up),
       cost_qty: Number(l.cost_qty),
       noofsection: Number(l.noofsection),
+      individual_payment: l.individual_payment === 'Yes' ? 'Yes' : 'No', // đã được kiểm tra ở checkLecturers; thiếu = 'No'
       start_date: String(l.start_date ?? '').trim() || defaults.start || '',
       end_date: String(l.end_date ?? '').trim() || defaults.end || '',
       other_costs: (l.other_costs ?? []).map((c) => ({

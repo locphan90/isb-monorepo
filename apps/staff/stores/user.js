@@ -1,7 +1,14 @@
 import { defineStore } from 'pinia'
 import { arrDomain } from '~/utils/globals'
+import { parseDomainList } from '~/config/menu.js'
+
+// Cookie để server biết domain đang chọn (lọc tbl_student). Ghi thẳng document.cookie để có ngay trước các lần tải lại dữ liệu.
+const writeDomainCookie = (domain) => {
+  if (import.meta.client) document.cookie = `isb_domain=${encodeURIComponent(domain)}; path=/; max-age=2592000; samesite=lax`
+}
 
 export const useUserStore = defineStore('user', () => {
+  const savedDomain = useCookie('isb_domain', { readonly: true })
   // Đọc hồ sơ qua /api/me (server dùng service role). requestFetch chuyển tiếp cookie session khi render phía server.
   const requestFetch = useRequestFetch()
   const { user: sessionUser, clear } = useUserSession()
@@ -37,14 +44,20 @@ export const useUserStore = defineStore('user', () => {
       // PERMISSIONS drives menu/button visibility via usePermission().canMenu/canButton
       const permissions = data?.user_right?.PERMISSIONS || {}
 
-      const domainObj = arrDomain.find(d => d.domain === role.Domain.split(',')[0]) || null
+      // Cắt khoảng trắng: "MBA, EAP" phải ra 'EAP' chứ không phải ' EAP' (nếu không, luật domain của menu so sai)
+      const domains = parseDomainList(role.Domain)
+      // Giữ domain đang chọn (kể cả sau F5) nếu user vẫn có domain đó
+      const wanted = user.value.domain || savedDomain.value
+      const current = domains.includes(wanted) ? wanted : (domains[0] || '')
+      writeDomainCookie(current)
+      const domainObj = arrDomain.find(d => d.domain === current) || null
 
       user.value = {
         email,
         name: role.Name || email.split('@')[0],
         rank: role.Rank || '',
-        domain: role.Domain.split(',')[0],
-        domains: role.Domain.split(','),
+        domain: current,
+        domains,
         domainInfo: domainObj,
         rights: rightsList,
         //thêm phần permissions để lấy quyền truy cập menu/button
@@ -83,6 +96,7 @@ export const useUserStore = defineStore('user', () => {
   }, { immediate: true })
 
   function setDomain(newDomain) {
+    writeDomainCookie(newDomain)
     user.value.domain = newDomain
     user.value.domainInfo = arrDomain.find(d => d.domain === newDomain) || null
   }

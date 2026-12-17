@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     p_page: clampInt(q.page, 1, 100000, 1),
     p_page_size: clampInt(q.pageSize, 1, 100, 20),
     p_statuses: statuses,
+    p_domain: await selectedDomain(event),
   })
   return { data: (res?.rows ?? []).map(preOfferRow), count: Number(res?.count ?? 0) }
 })

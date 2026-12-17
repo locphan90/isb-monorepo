@@ -15,7 +15,7 @@ const dbError = (what, error) => {
 }
 
 // Map course_id -> số sinh viên (mssv khác nhau, còn dùng). Phân trang tbl_grade vì có thể hơn 1000 dòng.
-const countStudentsByCourse = async (db, courseIds) => {
+const countStudentsByCourse = async (db, courseIds, domain) => {
   const mssvByCourse = new Map() // course_id -> Set(mssv)
   for (let i = 0; i < courseIds.length; i += 200) {
     const ids = courseIds.slice(i, i + 200)
@@ -37,17 +37,19 @@ const countStudentsByCourse = async (db, courseIds) => {
     }
   }
 
-  // Bỏ sinh viên đã hủy (tbl_student.i_status = 0)
+  // Bỏ sinh viên đã hủy (tbl_student.i_status = 0) và sinh viên thuộc domain khác
   const allMssv = [...new Set([...mssvByCourse.values()].flatMap((set) => [...set]))]
   const cancelled = new Set()
   for (let i = 0; i < allMssv.length; i += 200) {
     const { data, error } = await db
       .from('tbl_student')
-      .select('mssv')
+      .select('mssv, i_status, domain')
       .in('mssv', allMssv.slice(i, i + 200))
-      .eq('i_status', STATUS.CANCELLED)
     if (error) throw dbError('student', error)
-    for (const s of data || []) cancelled.add(s.mssv)
+    for (const s of data || []) {
+      const other = String(s.domain ?? '').trim().toUpperCase() !== domain.toUpperCase()
+      if (other || (s.i_status !== null && Number(s.i_status) === STATUS.CANCELLED)) cancelled.add(s.mssv)
+    }
   }
 
   const out = new Map()
@@ -106,7 +108,7 @@ export default defineEventHandler(async (event) => {
   const subjectCodes = await loadDomainSubjectCodes(event, domains)
 
   // Số học viên mỗi khóa: đếm mssv khác nhau trong tbl_grade (dòng đang dùng), chỉ tính sinh viên còn dùng — cùng cách với báo cáo "Students"
-  const studentCount = await countStudentsByCourse(db, courseIds)
+  const studentCount = await countStudentsByCourse(db, courseIds, await selectedDomain(event))
 
   const rows = withRoom
     .filter((s) => courseInDomain(courseNames.get(Number(s.course_id)), subjectCodes))

@@ -5,7 +5,7 @@ import { studentProfileSchema } from '../../../../packages/core/data/schemas/stu
 import { isValidMssv } from './studentJson.js'
 import { quarterOfDate } from './subjectTransformer.js'
 import {
-  APPLICATION_DEFAULTS, APPLICATION_CHECK_COLUMNS, ENTRY_QUARTER_BACK, ENTRY_QUARTER_COUNT,
+  APPLICATION_DEFAULTS, APPLICATION_CHECK_COLUMNS, ENTRY_QUARTER_BACK, ENTRY_QUARTER_COUNT, FOP_OPTIONS, EXEMPTION_LIMITS,
 } from '../schemas/applicationForm.js'
 
 const str = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
@@ -34,6 +34,7 @@ export const checkKey = (group, key) => `${group}.${key}`
 export const emptyApplicationForm = (today) => ({
   applicationId: '',
   prg: null,
+  fop: null,
   moet: '',
   familyName: '',
   givenName: '',
@@ -75,7 +76,24 @@ const toAmount = (v) => {
 // Họ tên đầy đủ: Family/Middle Name + Given Name (thứ tự tên Việt Nam)
 export const buildFullName = (f) => [str(f.familyName), str(f.givenName)].filter(Boolean).join(' ')
 
+// Số mục Exemption đang được tick trong form
+export const exemptionCount = (f) =>
+  Object.entries(f.checks ?? {}).filter(([k, v]) => k.startsWith('exemption.') && v === true).length
+
+// Kiểm tra số mục Exemption theo nút được bấm: mode 'standard' (nút Update, tối đa 2) hoặc 'isb' (nút Update wz ISB Exemption, tối đa 4).
+// Chọn dư thì trả câu thông báo cho người dùng (rỗng nếu hợp lệ).
+export const validateExemptionLimit = (f, mode) => {
+  const isIsb = mode === 'isb'
+  const limit = isIsb ? EXEMPTION_LIMITS.isb : EXEMPTION_LIMITS.standard
+  const count = exemptionCount(f)
+  if (count <= limit) return ''
+  const over = count - limit
+  if (isIsb) return `"Update wz ISB Exemption" allows at most ${limit} exemptions, but ${count} are selected. Please deselect ${over}.`
+  return `"Update" allows at most ${limit} exemptions, but ${count} are selected. Please deselect ${over}, or use "Update wz ISB Exemption" (up to ${EXEMPTION_LIMITS.isb}).`
+}
+
 // Kiểm tra form, trả về chuỗi lỗi (rỗng nếu hợp lệ). Server kiểm tra lại dữ liệu một lần nữa.
+// Số mục Exemption kiểm tra riêng theo nút được bấm (validateExemptionLimit).
 export const validateApplicationForm = (f) => {
   if (!str(f.applicationId)) return 'Please enter the ApplicationID.'
   if (!isValidMssv(str(f.applicationId))) {
@@ -84,6 +102,7 @@ export const validateApplicationForm = (f) => {
   if (!buildFullName(f)) return 'Please enter the Family/Middle Name and Given Name.'
   if (buildFullName(f).length > 240) return 'The name is too long.'
   if (str(f.email) && !EMAIL_RE.test(str(f.email))) return 'Email is not valid.'
+  if (str(f.fop) && !FOP_OPTIONS.includes(str(f.fop))) return `FOP must be one of: ${FOP_OPTIONS.join(', ')}.`
   for (const [label, v] of [
     ['Tuition Fee', f.tuitionFee],
     ['Adhoc Discount', f.adhocDiscount],
@@ -111,7 +130,7 @@ const makePut = (original, groupPath) => (obj, key, value) => {
 }
 
 // Form -> { mssv, objJson } đúng cấu trúc obj_json của sinh viên (nhóm / trường theo studentProfileSchema):
-//   objProfile: FullName, PRG, MOET, DOB, Gender, PhoneNo, Personalmail, IDNo, DOI, EntryQ, GradFrom (University),
+//   objProfile: FullName, PRG, MOET, FOP, DOB, Gender, PhoneNo, Personalmail, IDNo, DOI, EntryQ, GradFrom (University),
 //               GradCountry, GradYear, Fee (Tuition Fee), AdhocDiscount, AmountToAccept, AdhocSchedule
 //   objEng    : EnglishTest, EnglishLevel (Test Score), EngTestDate, SubBandL / R / W / S (4 số riêng, truy vấn được từng điểm),
 //               TRFNo, SubmissionDate
@@ -124,6 +143,7 @@ export const applicationToStudent = (f, original = null) => {
   putP(objProfile, 'FullName', buildFullName(f))
   putP(objProfile, 'PRG', str(f.prg))
   putP(objProfile, 'MOET', str(f.moet))
+  putP(objProfile, 'FOP', str(f.fop))
   putP(objProfile, 'DOB', str(f.dob))
   putP(objProfile, 'Gender', str(f.gender))
   putP(objProfile, 'PhoneNo', str(f.phoneNo))
@@ -193,6 +213,7 @@ export const studentToApplication = (mssv, objJson, today) => {
     applicationId: text(mssv),
     prg: p.PRG ? String(p.PRG) : null,
     moet: text(p.MOET),
+    fop: p.FOP ? String(p.FOP) : null,
     familyName,
     givenName,
     dob: text(p.DOB),
@@ -229,3 +250,20 @@ export const studentToApplication = (mssv, objJson, today) => {
   }
   return form
 }
+
+// Server kiểm tra lại dữ liệu hồ sơ (create và update). `patch` = phần obj_json được ghi (đã qua sanitizeStudentPatch);
+// `current` = obj_json hiện có (chỉ khi sửa). Trả về chuỗi lỗi (rỗng nếu hợp lệ).
+//   - FOP phải thuộc FOP_OPTIONS (khi có trong patch; null = xóa).
+//   - Exemption: tối đa EXEMPTION_LIMITS.isb mục được tick. Chỉ kiểm tra khi patch có nhóm Exemption (hồ sơ cũ đã nhiều hơn mà người dùng
+//     không đụng tới nhóm này thì vẫn lưu được). Server không biết nút nào được bấm nên chỉ chặn ở mức tối đa; mức 2 của nút Update do giao diện kiểm tra.
+export const validateApplicationPatch = (patch, current = null) => {
+  const fop = patch?.objProfile?.FOP
+  if (fop !== undefined && fop !== null && !FOP_OPTIONS.includes(fop)) return `FOP must be one of: ${FOP_OPTIONS.join(', ')}.`
+  if (patch?.Exemption && typeof patch.Exemption === 'object') {
+    const merged = { ...(current?.Exemption ?? {}), ...patch.Exemption }
+    const count = Object.values(merged).filter((v) => v === true).length
+    if (count > EXEMPTION_LIMITS.isb) return `Exemption: at most ${EXEMPTION_LIMITS.isb} courses can be selected.`
+  }
+  return ''
+}
+

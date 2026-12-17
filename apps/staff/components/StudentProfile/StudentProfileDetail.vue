@@ -133,6 +133,13 @@ onMounted(async () => {
   }
 })
 
+// Đổi domain khi đang xem chi tiết: về danh sách (hồ sơ thuộc domain cũ)
+const userStore = useUserStore()
+watch(() => userStore.user.domain, () => {
+  if (props.listRoute) navigateTo(props.listRoute)
+  else reloadStudent()
+})
+
 const actionModal = reactive({ open: false, type: null })
 const { run: runApplicationAction } = useApplicationActions({ onChanged: () => reloadStudent() })
 

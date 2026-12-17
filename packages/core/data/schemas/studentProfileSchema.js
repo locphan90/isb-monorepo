@@ -45,6 +45,7 @@ export const studentProfileSchema = {
         { key: 'AdhocDiscount', jsonKey: 'AdhocDiscount', label: 'Adhoc Discount', type: 'currency' },
         { key: 'AmountToAccept', jsonKey: 'AmountToAccept', label: 'Amount to Accept', type: 'currency' },
         { key: 'AdhocSchedule', jsonKey: 'AdhocSchedule', label: 'Adhoc Schedule', type: 'boolean' },
+        { key: 'FOP', jsonKey: 'FOP', label: 'FOP', type: 'text' }, // chọn ở form Add / Edit Application: 'ISB' | '<>ISB' (tạm thời)
         { key: 'PIC', jsonKey: 'PIC', label: 'Person in Charge', type: 'text' },
         { key: 'Branch', jsonKey: 'Branch', label: 'Branch', type: 'text' },
         { key: 'EmergencyCtc', jsonKey: 'EmergencyCtc', label: 'Emergency Contact', type: 'text' },

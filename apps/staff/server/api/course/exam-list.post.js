@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   if (!course) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
   await assertCourseInDomain(event, course, domains)
 
-  const { rows } = await runReportQuery(event, courseStudents, { course_id: params.course_id })
+  const { rows } = await runReportQuery(event, courseStudents, { course_id: params.course_id, student_domain: await selectedDomain(event) })
   if (!rows.length) throw createError({ statusCode: 400, statusMessage: 'NO_STUDENTS' })
 
   const model = buildExamListModel({

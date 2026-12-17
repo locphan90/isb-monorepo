@@ -37,6 +37,13 @@ export const ENTRY_QUARTER_COUNT = 8
 
 export const GENDER_OPTIONS = ['Male', 'Female']
 
+// FOP (objProfile.FOP): tạm thời chỉ có 2 giá trị để chọn; thêm / đổi giá trị ở đây (server dùng chính danh sách này để kiểm tra)
+export const FOP_OPTIONS = ['ISB', '<>ISB']
+
+// Số mục Exemption tối đa được tick: nút "Update" chỉ cho 2 mục, nút "Update wz ISB Exemption" cho 4 mục (hai nút còn lại giống hệt nhau).
+// Server chỉ chặn ở mức tối đa (isb), vì chỉ biết dữ liệu chứ không biết nút nào được bấm.
+export const EXEMPTION_LIMITS = { standard: 2, isb: 4 }
+
 // Loại chứng chỉ tiếng Anh (objEng.EnglishTest)
 export const ENGLISH_TEST_OPTIONS = ['IELTS', 'TOEFL_IBT', 'TOEFL_PBT', 'PTE', 'WSU_PT', 'VEPT', 'VSTEP', 'PEIC', 'Aptis_BC', 'EAP4', 'EAP5', 'Exempted', 'Exempted+IELTS5.5']
 

@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
   const id = parseSubjectId(body.id)
   const current = await rpcOrThrow(event, 'get_student_by_id', { p_id: id })
   if (!current) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
+  await assertStudentDomain(event, current)
 
   const patch = sanitizeOrThrow(() => sanitizeStudentPatch(body.objJson, groups, current.obj_json))
   await rpcOrThrow(event, 'update_student', { p_id: id, p_patch: patch })

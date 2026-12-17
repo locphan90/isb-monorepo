@@ -4,6 +4,7 @@
 import { COURSE_MENU_KEY, COURSE_BUTTONS } from '~/data/schemas/courseSchema'
 import { dmyDate } from '~/data/transformers/reportModel'
 import { defineReport } from './defineReport'
+import { selectedDomain } from '../studentDomain'
 import { loadActiveCourse, assertCourseInDomain } from '../courseSchedule'
 
 // Tên Việt Nam: sắp theo TÊN (từ cuối) rồi tới họ tên đầy đủ, theo bảng chữ cái tiếng Việt
@@ -34,7 +35,7 @@ export const courseStudents = defineReport({
       where g.course_id = (:course_id)::bigint
         and coalesce(g.i_status, 1) = 1
     ) e
-    join public.tbl_student s on s.mssv = e.mssv and coalesce(s.i_status, 1) <> 0
+    join public.tbl_student s on s.mssv = e.mssv and coalesce(s.i_status, 1) <> 0 and upper(btrim(s.domain)) = upper(btrim(:student_domain))
     order by s.mssv
   `,
 
@@ -53,6 +54,7 @@ export const courseStudents = defineReport({
 
   // Khóa phải còn dùng và thuộc domain của user (tbl_course không có cột domain nên suy từ mã môn)
   prepare: async ({ event, domains }, params) => {
+    params.student_domain = await selectedDomain(event) // chỉ server đặt, client không gửi được
     const course = await loadActiveCourse(event, params.course_id)
     if (!course) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
     await assertCourseInDomain(event, course, domains)

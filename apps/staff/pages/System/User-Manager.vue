@@ -87,7 +87,7 @@
            đủ chỗ hiện menu/nút lồng nhiều cấp mà không bị bó hẹp. -->
       <div v-if="showForm" class="form-card permissions-card">
         <div class="section-heading">Permissions</div>
-        <PermissionTree :permissions="form.permissions" />
+        <PermissionTree :permissions="form.permissions" :domains="userDomains" />
       </div>
     </div>
   </div>
@@ -95,11 +95,13 @@
 
 <script setup>
 import { availableRanks } from '~/config/rights.js'
+import { parseDomainList } from '~/config/menu.js'
 import { STATUS } from '#core/data/schemas/recordStatus'
 import * as userRepository from '~/data/repositories/userRepository.js'
 
 const { user: sessionUser } = useUserSession()
 const snackbar = useSnackbarStore()
+const userStore = useUserStore()
 
 // ── data ────────────────────────────────────────────────────────────────────
 const users = ref([])
@@ -129,6 +131,8 @@ const form = reactive({
   role: { Name: '', Rank: '', Domain: '' },
   permissions: {}, // cây phân quyền -> lưu vào arr_json.PERMISSIONS
 })
+// Domain đang nhập cho user (vd "EAP" hoặc "EAP,ISP"): cây quyền chỉ hiện menu thuộc các domain này (vd Create Course của EAP hoặc của MBA)
+const userDomains = computed(() => parseDomainList(form.role.Domain))
 
 // Ghi lại cây quyền từ `tree` (arr_json.PERMISSIONS), xoá hết key cũ trước.
 // Giữ nguyên identity của object reactive để PermissionTree không mất liên kết.
@@ -190,6 +194,8 @@ function startCreate() {
   newEmail.value = ''
   resetCopy()
   resetForm()
+  // User mới mặc định thuộc domain đang chọn ở header (vẫn sửa được)
+  form.role.Domain = userStore.user.domain
 }
 
 function cancelCreate() {
@@ -222,7 +228,7 @@ function onCopyClear() {
   fillPermissions(null)
   if (copyRoleToo.value) {
     form.role.Rank = ''
-    form.role.Domain = ''
+    form.role.Domain = userStore.user.domain
   }
   copyRoleToo.value = false
 }
@@ -233,7 +239,7 @@ function onCopyRoleToggle() {
     copyRoleFrom(copySource.value)
   } else {
     form.role.Rank = ''
-    form.role.Domain = ''
+    form.role.Domain = userStore.user.domain
   }
 }
 

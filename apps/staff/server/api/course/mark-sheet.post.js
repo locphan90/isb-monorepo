@@ -26,7 +26,7 @@ const markSheetStudents = {
       where g.course_id = (:course_id)::bigint
         and coalesce(g.i_status, 1) = 1
     ) e
-    join public.tbl_student s on s.mssv = e.mssv and coalesce(s.i_status, 1) <> 0
+    join public.tbl_student s on s.mssv = e.mssv and coalesce(s.i_status, 1) <> 0 and upper(btrim(s.domain)) = upper(btrim(:student_domain))
     order by s.mssv
   `,
 }
@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
   if (!course) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
   await assertCourseInDomain(event, course, domains)
 
-  const { rows } = await runReportQuery(event, markSheetStudents, { course_id: params.course_id })
+  const { rows } = await runReportQuery(event, markSheetStudents, { course_id: params.course_id, student_domain: await selectedDomain(event) })
   if (!rows.length) throw createError({ statusCode: 400, statusMessage: 'NO_STUDENTS' })
 
   const model = buildMarkSheetModel({ courseName: course.courseName, students: rows })

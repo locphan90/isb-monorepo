@@ -14,9 +14,9 @@ export const SUBJECT_STAGES = [0, 1, 2, 3]
 
 // Gợi ý Program (prg) theo domain; vẫn nhập tay được (domain khác như ISP không có gợi ý)
 export const PROGRAMS_BY_DOMAIN = {
-  MBA: ['PSO', 'Talent'],
-  EAP: ['PSO', 'Talent'],
-  WSU: ['BBUS', 'BCOMM', 'BDATA'],
+  MBA: ['ALL', 'PSO', 'Talent'],
+  EAP: ['ALL', 'PSO', 'Talent'],
+  WSU: ['ALL', 'BBUS', 'BCOMM', 'BDATA'],
 }
 
 // Giới hạn dữ liệu (server kiểm tra lại)

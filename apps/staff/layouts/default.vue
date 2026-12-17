@@ -120,7 +120,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { menuItems } from '~/config/menu.js'
+import { menuItems, visibleMenu, menuRedirectForDomain } from '~/config/menu.js'
 
 const route = useRoute()
 const sidebarOpen = useSidebar()
@@ -185,39 +185,19 @@ function openSubmenu(label) {
   }
 }
 
-// Check domain rules against current user.domain
-function hasDomain(domainRule) {
-  if (!domainRule) return true
-  const currentDomain = user.value?.domain
-  if (!currentDomain) return false
+// Menu hiển thị: quyền menu (theo key của mục) + luật `domain` của mục, xem config/menu.js
+const visibleItems = computed(() => visibleMenu(menuItems, { canMenu, domain: user.value?.domain }))
 
-  if (Array.isArray(domainRule)) {
-    return domainRule.includes(currentDomain)
+// Đổi domain ở header khi đang đứng ở trang chỉ dành cho domain khác (vd trang Create Course của MBA, chuyển sang EAP):
+// tự chuyển sang trang cùng tên của domain mới (hoặc về Dashboard nếu không có)
+watch(
+  () => user.value?.domain,
+  (domain, oldDomain) => {
+    if (!domain || !oldDomain || domain === oldDomain) return
+    const target = menuRedirectForDomain(route.path, domain, canMenu)
+    if (target) navigateTo(target)
   }
-  return domainRule === currentDomain
-}
-
-// Check both rights and domain requirements
-function canAccess(item) {
-  const allowedByRight = item.public === true || canMenu(item.key)
-  return allowedByRight && hasDomain(item.domain)
-}
-
-// Filter menus via store's hasRight and domain checks
-const visibleItems = computed(() => {
-  return menuItems
-    .filter((item) => canAccess(item))
-    .map((item) => {
-      if (item.children) {
-        return {
-          ...item,
-          children: item.children.filter((sub) => canAccess(sub)),
-        }
-      }
-      return item
-    })
-    .filter((item) => !item.children || item.children.length > 0 || item.path)
-})
+)
 </script>
 
 <style scoped>

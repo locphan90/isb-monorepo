@@ -44,7 +44,6 @@
           <div class="ci-sub">{{ c.subject }}</div>
           <div class="ci-meta">
             <span>{{ c.startDate }} → {{ c.endDate }}</span>
-            <span class="status" :class="c.status">{{ STATUS_LABEL[c.status] }}</span>
           </div>
           <div class="ci-meta"><span>{{ c.sessionCount }} session{{ c.sessionCount === 1 ? '' : 's' }}</span></div>
         </button>

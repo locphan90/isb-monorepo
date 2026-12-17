@@ -17,6 +17,7 @@ export const requireApplicationAccess = async (event, buttonKey) => {
 export const loadApplicationRow = async (event, id, buttonKey) => {
   const row = await rpcOrThrow(event, 'get_student_by_id', { p_id: parseSubjectId(id) })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
+  await assertStudentDomain(event, row)
   if (!isApplicationStatus(row.i_status) || !actionAllowedForStatus(buttonKey, row.i_status)) {
     throw createError({ statusCode: 409, statusMessage: 'APPLICATION_STATUS_NOT_ALLOWED' })
   }
