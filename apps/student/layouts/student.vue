@@ -33,7 +33,7 @@
     <aside class="app-sidebar" :class="{ collapsed: !sidebarOpen }">
       <nav>
         <NuxtLink
-          v-for="item in menuItems"
+          v-for="item in visibleMenu"
           :key="item.key"
           :to="item.path"
           class="nav-item"
@@ -75,6 +75,14 @@ const cssVars = {
   '--logo-bg': '#ffffff',
   '--toggle-color': ui.colors.primary,
 }
+
+// Mục access: 'premba' chỉ hiện với người được gửi link; người đăng ký chưa là sinh viên (role 'premba') chỉ thấy đúng mục đó
+const visibleMenu = computed(() =>
+  menuItems.filter((i) => {
+    if (user.value?.role === 'premba') return i.access === 'premba'
+    return i.access !== 'premba' || user.value?.prembaInvite === true
+  })
+)
 
 const currentPageTitle = computed(() => route.meta?.title || '')
 </script>

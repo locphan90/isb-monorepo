@@ -24,7 +24,10 @@
   Nút icon MarkSheet (nút `mark_sheet`) tải ngay file Excel MarkSheet của khóa (không hộp thoại): Student ID, ID Stage 2 / A1-A4 / Grade để trống, Full Name, Class, Email, DOB, Company, Position lấy từ tbl_student.obj_json; gọi /api/course/mark-sheet.
   Nút icon Import grades (nút `import_grades`) chọn file MarkSheet (.xlsx) đã nhập tay A1-A4 / Grade rồi ghi ngược vào tbl_grade của khóa theo Student ID (A1-A4 vào obj_json.objResult, Grade vào obj_json.Grade);
   ô điểm trống thì giữ điểm cũ. Grade: ô Grade có giá trị (kể cả FNS / FCD / CF do admin nhập) thì lấy đúng giá trị đó; ô trống hoặc file không có cột Grade thì app tự tính từ tổng A1-A4 (HD >= 85, D >= 75, C >= 65, P >= 50, F < 50). Tên khóa ở ô B1 của file phải trùng khóa đang chọn, sai khóa thì không import gì và báo lại; Student ID không thuộc khóa thì bỏ qua dòng đó. Gọi /api/course/import-grades.
-  Thứ tự icon ở cột Actions: Edit, Students, Grades, Exam list, MarkSheet, Import grades.
+  Nút icon Print MOET (nút `print_moet`) mở báo cáo "course-moet" (ReportViewer, xem + xuất PDF): giống Grades nhưng chỉ lấy sinh viên có objProfile.MOET = MBA, và điểm =
+  điểm môn này * hệ số + điểm môn còn lại của CÙNG module (HRM / FIN / MIS, khai ở form Subject) * hệ số của môn đó. Môn không thuộc module thì báo lỗi.
+  Hệ số mặc định lúc chọn môn: LDS, WM, DA = 0.4; LSI, IDM, MIS = 0.6; còn lại 1 (bảng COURSE_COEF_BY_SUBJECT ở courseSchema.js), vẫn sửa tay được.
+  Thứ tự icon ở cột Actions: Edit, Students, Grades, Print MOET, Exam list, MarkSheet, Import grades.
   Dữ liệu đi qua /api/course/create (server kiểm tra quyền menu Create Course, domain và môn học).
 -->
 <template>
@@ -229,6 +232,22 @@
                     </span>
                   </template>
                 </v-tooltip>
+                <v-tooltip text="Print MOET" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block mr-1">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.PRINT_MOET"
+                        label="Print MOET"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Print MOET"
+                        @click="openMoet(c)"
+                      ><AppIcon name="mdiPrinter" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
                 <v-tooltip text="Exam list (Excel)" location="top">
                   <template #activator="{ props: tip }">
                     <span v-bind="tip" class="d-inline-block mr-1">
@@ -371,6 +390,14 @@
       :title="`Grades — ${gradesCourse?.courseName || ''}`"
     />
 
+    <!-- ── Bảng điểm MOET của khóa (môn thuộc module HRM / FIN / MIS, chỉ sinh viên MOET = MBA) ── -->
+    <ReportViewer
+      v-model="moetOpen"
+      report-key="course-moet"
+      :params="{ course_id: moetCourse?.id }"
+      :title="`MOET — ${moetCourse?.courseName || ''}`"
+    />
+
     <!-- ── Import grades: input file ẩn (nút Import grades mở nó) + kết quả import ── -->
     <input ref="gradeFileInput" type="file" accept=".xlsx" class="d-none" @change="onGradeFile" />
     <v-dialog v-model="gradeResultOpen" max-width="640">
@@ -406,7 +433,8 @@ import { markSheetFileName } from '~/data/transformers/markSheetModel'
 import { courseToEditForm, courseRatesText, courseDefaultRate, courseRateChoices } from '~/data/transformers/courseTransformer'
 import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
 import {
-  courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram
+  courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram,
+  defaultCoefForSubject
 } from '~/data/transformers/courseRules'
 
 definePageMeta({ title: 'Create Course — Academic Admin' })
@@ -432,8 +460,12 @@ const domain = computed(() => user.value.domain)
 const subject = computed(() => subjectOptions.value.find(s => s.key === form.subject_key) || null)
 const programNaming = computed(() => isProgramNaming(domain.value)) // true: tên lớp theo program; false: nhập tay Class
 const programOptions = computed(() => knownPrograms(domain.value))
-// Đổi môn thì bỏ program đã chọn tay của môn trước
-watch(() => form.subject_key, () => { form.program = '' })
+// Đổi môn thì bỏ program đã chọn tay của môn trước và điền sẵn hệ số theo mã môn (LDS, WM, DA = 0.4; LSI, IDM, MIS = 0.6; còn lại 1).
+// Hệ số vẫn sửa được sau đó; chỉ điền lại khi đổi môn.
+watch(() => form.subject_key, () => {
+  form.program = ''
+  form.coef = defaultCoefForSubject(subject.value?.value)
+})
 
 // Dữ liệu dựng tên: mã môn lấy từ môn đã chọn; program = prg của môn nếu hợp lệ, không thì program đã chọn
 const nameInput = computed(() => ({
@@ -650,6 +682,16 @@ const gradesCourse = ref(null)
 const openGrades = (c) => {
   gradesCourse.value = c
   gradesOpen.value = true
+}
+
+// ── Bảng điểm MOET của khóa (nút Print MOET) ────────────────────────────────
+// Giống Grades nhưng điểm = điểm môn này * hệ số + điểm môn còn lại của cùng module * hệ số của môn đó; chỉ sinh viên MOET = MBA.
+// Môn không thuộc module thì server báo lỗi (ReportViewer hiện thông báo).
+const moetOpen = ref(false)
+const moetCourse = ref(null)
+const openMoet = (c) => {
+  moetCourse.value = c
+  moetOpen.value = true
 }
 
 // ── Danh sách khóa ──────────────────────────────────────────────────────────

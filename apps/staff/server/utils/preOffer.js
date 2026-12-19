@@ -1,11 +1,11 @@
 // Tiện ích cho các API của Pre-Offer Manager (Admission > Pre-Offer Manager): kiểm quyền nút + nạp bản ghi + kiểm status.
 // Mọi API: (1) kiểm quyền menu admission-pre-offer + nút của action, (2) nạp bản ghi từ DB theo id (không tin dữ liệu client),
 // (3) chỉ chạy khi status hiện tại cho phép action đó (data/schemas/preOffer.js, `statuses`).
-import { PRE_OFFER_MENU_KEY, getPreOfferAction, preOfferActionAllowedForStatus } from '~/data/schemas/preOffer'
+import { PRE_OFFER_MENU_KEY, isPreOfferButton, preOfferActionAllowedForStatus } from '~/data/schemas/preOffer'
 import { isPrembaStatus } from '~/data/schemas/studentStatus'
 
 export const requirePreOfferAccess = async (event, buttonKey = null) => {
-  if (buttonKey && !getPreOfferAction(buttonKey)) {
+  if (buttonKey && !isPreOfferButton(buttonKey)) {
     throw createError({ statusCode: 403, statusMessage: 'ACTION_NOT_AVAILABLE_FOR_MENU' })
   }
   return await requireAdminAccess(event, PRE_OFFER_MENU_KEY, buttonKey)

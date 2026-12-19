@@ -21,9 +21,10 @@
 //               người dùng vẫn sửa được trước khi xuất. Token: {today} {today_vn} {today_en} và các vars của prepare.
 import { courseStudents } from './courseStudents'
 import { courseGrades } from './courseGrades'
+import { courseMoet } from './courseMoet'
 import { studentGrades } from './studentGrades'
 
-const REPORTS = [courseStudents, courseGrades, studentGrades]
+const REPORTS = [courseStudents, courseGrades, courseMoet, studentGrades]
 
 const BY_KEY = new Map(REPORTS.map((r) => [r.key, r]))
 

@@ -17,6 +17,8 @@ export const PRE_OFFER_BUTTONS = {
   REJECT: 'pre_offer_reject',
   ACCEPT: 'pre_offer_accept',
   ON_BOARD: 'pre_offer_on_board',
+  // Nút ở đầu trang (không phải action của dòng): gửi link đăng ký PRE-MBA cho một email
+  SEND_LINK: 'pre_offer_send_link',
 }
 
 const ALL_PREMBA = statusSpan(STUDENT_STATUS_RANGES.premba)
@@ -35,6 +37,15 @@ export const preOfferActions = [
 
 export const getPreOfferAction = (key) => preOfferActions.find((a) => a.key === key) ?? null
 
+// Nút hợp lệ của menu: action của dòng + nút ở đầu trang (server từ chối key lạ)
+export const isPreOfferButton = (key) => !!getPreOfferAction(key) || key === PRE_OFFER_BUTTONS.SEND_LINK
+
+// Link đăng ký PRE-MBA gửi cho người đăng ký: <site sinh viên>/premba-register (đăng nhập Google bằng đúng email nhận link).
+// Đường dẫn KHỚP apps/student/config/menu.js và packages/core/data/schemas/prembaApplicant.js (PREMBA_REGISTER_PATH).
+export const PREMBA_REGISTER_PATH = '/premba-register'
+export const PRE_OFFER_INVITE_EMAIL_MAX = 200
+// Số email tối đa mỗi lần bấm Send (nhập nhiều email, ngăn cách bằng ;)
+export const PRE_OFFER_INVITE_BATCH_MAX = 20
 // Action hiện ra với bản ghi ở status này (giao diện ẩn nút, server kiểm tra lại)
 export const getPreOfferActionsFor = (status) => preOfferActions.filter((a) => a.statuses.includes(Number(status)))
 

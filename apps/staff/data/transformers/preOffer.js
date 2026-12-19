@@ -1,7 +1,7 @@
 // Hàm THUẦN cho Pre-Offer Manager (Admission > Pre-Offer Manager): không đụng Vue / Supabase, dùng được cả ở server.
 // Khai báo: data/schemas/preOffer.js. Không import file có alias (#core / ~) để server staff resolve được.
 import {
-  PRE_OFFER_PROFILE_KEYS, PRE_OFFER_CHECK_KEYS, PRE_OFFER_NAME_MAX,
+  PRE_OFFER_PROFILE_KEYS, PRE_OFFER_CHECK_KEYS, PRE_OFFER_NAME_MAX, PRE_OFFER_INVITE_EMAIL_MAX, PRE_OFFER_INVITE_BATCH_MAX,
 } from '../schemas/preOffer.js'
 
 const str = (v) => String(v ?? '').replace(/\s+/g, ' ').trim()
@@ -9,6 +9,41 @@ const text = (v) => (v === null || v === undefined ? '' : String(v))
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+// ── Gửi link đăng ký ──
+
+// Email người nhận link: bỏ khoảng trắng, chữ thường; trả '' nếu sai định dạng / quá dài.
+export const normalizeInviteEmail = (v) => {
+  const e = String(v ?? '').trim().toLowerCase()
+  return e && e.length <= PRE_OFFER_INVITE_EMAIL_MAX && EMAIL_RE.test(e) ? e : ''
+}
+
+// Ô nhập nhiều email (ngăn cách bằng ; , khoảng trắng hoặc xuống dòng) -> { emails: [email hợp lệ, không trùng], invalid: [chuỗi sai định dạng] }
+export const parseInviteEmails = (v) => {
+  const emails = []
+  const invalid = []
+  for (const raw of String(v ?? '').split(/[;,\s]+/).filter(Boolean)) {
+    const e = normalizeInviteEmail(raw)
+    if (!e) invalid.push(raw)
+    else if (!emails.includes(e)) emails.push(e)
+  }
+  return { emails, invalid }
+}
+
+// Địa chỉ site sinh viên từ biến môi trường STUDENT_SITE_URL -> địa chỉ gốc (https://host[:port]), hoặc '' nếu không dùng được.
+// Chấp nhận: thiếu http(s):// (localhost / 127.0.0.1 -> http://, còn lại -> https://), có dấu / cuối, hoặc lỡ ghi cả đường dẫn /premba-register.
+export const normalizeStudentSiteUrl = (v) => {
+  let s = String(v ?? '').trim()
+  if (!s) return ''
+  if (!/^https?:\/\//i.test(s)) s = `${/^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(s) ? 'http' : 'https'}://${s}`
+  try {
+    const u = new URL(s)
+    if (!u.hostname) return ''
+    return u.origin
+  } catch {
+    return ''
+  }
+}
 
 // ── Danh sách ──
 

@@ -10,7 +10,7 @@ export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft de
 export const COURSE_EAP_MENU_KEY = 'academic-course-create-eap'
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
-export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades' } // nút phân quyền (PermBtn) của menu Create Course
+export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades', PRINT_MOET: 'print_moet' } // nút phân quyền (PermBtn) của menu Create Course
 
 // Import điểm từ file MarkSheet đã nhập tay (nút Import grades): giới hạn file và các cột điểm
 export const GRADE_IMPORT_MAX_BYTES = 2 * 1024 * 1024 // 2 MB
@@ -67,3 +67,14 @@ export const emptyCourseForm = () => ({
   rate_ids: [],
   lecturers: [emptyCourseLecturer()]
 })
+
+// Hệ số mặc định của khóa theo MÃ MÔN (subj_code, không phân biệt hoa thường); môn không có trong bảng thì hệ số 1.
+// Chỉ là giá trị điền sẵn lúc chọn môn ở form tạo khóa, người dùng vẫn sửa được. Đổi / thêm môn: sửa bảng này.
+export const COURSE_COEF_BY_SUBJECT = {
+  LDS: 0.4, WM: 0.4, DA: 0.4,
+  LSI: 0.6, IDM: 0.6, MIS: 0.6,
+}
+export const COURSE_DEFAULT_COEF = 1
+
+// Báo cáo Print MOET: chỉ tính sinh viên có objProfile.MOET = giá trị này
+export const MOET_PROGRAM_VALUE = 'MBA'

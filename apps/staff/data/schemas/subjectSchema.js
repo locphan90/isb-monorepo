@@ -12,6 +12,10 @@ export const REQUIRED_SUBJECT_TEXT_MAX = 200
 export const SUBJECT_TYPES = ['Academic', 'Executive', 'PRE-MBA', 'Case']
 export const SUBJECT_STAGES = [0, 1, 2, 3]
 
+// Module của môn (không bắt buộc, trống = môn không thuộc module nào). Lưu ở obj_json.Module.
+// Báo cáo Print MOET (Create Course) gộp điểm các môn CÙNG module theo hệ số của từng môn.
+export const SUBJECT_MODULES = ['HRM', 'FIN', 'MIS']
+
 // Gợi ý Program (prg) theo domain; vẫn nhập tay được (domain khác như ISP không có gợi ý)
 export const PROGRAMS_BY_DOMAIN = {
   MBA: ['ALL', 'PSO', 'Talent'],
@@ -35,6 +39,7 @@ export const emptySubjectForm = () => ({
   code: '',
   type: null,
   stage: null,
+  module: '', // trống = không thuộc module nào
   prg: null, // null (không phải '') để nhãn ô Program nằm trong ô khi chưa chọn
 })
 

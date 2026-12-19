@@ -1,7 +1,7 @@
 // Hàm thuần cho form môn học: không đụng Vue / Supabase (dùng cả ở trình duyệt và server)
 import {
   SUBJECT_TYPES, SUBJECT_STAGES, SUBJECT_CODE_MAX, SUBJECT_TEXT_MAX, SUBJECT_MAX_FEE_PERIODS, SUBJECT_MAX_AMOUNT,
-  FEE_QUARTER_OPTIONS_COUNT, PROGRAMS_BY_DOMAIN,
+  FEE_QUARTER_OPTIONS_COUNT, PROGRAMS_BY_DOMAIN, SUBJECT_MODULES,
 } from '../schemas/subjectSchema.js'
 
 const str = (v) => String(v ?? '').trim()
@@ -41,6 +41,8 @@ export const validateSubjectForm = (f, domain) => {
   if (str(f.subjName).length > SUBJECT_TEXT_MAX || str(f.code).length > SUBJECT_TEXT_MAX) return 'Text is too long.'
   if (!SUBJECT_TYPES.includes(f.type)) return 'Please select a type.'
   if (!SUBJECT_STAGES.includes(Number(f.stage)) || f.stage === null || f.stage === '') return 'Please select a stage.'
+  const mod = str(f.module)
+  if (mod && !SUBJECT_MODULES.includes(mod)) return `Module must be one of: ${SUBJECT_MODULES.join(', ')}.`
   const prg = str(f.prg)
   if (!prg) return 'Please enter the program.'
   if (prg.length > SUBJECT_CODE_MAX) return 'Program is too long.'
@@ -61,6 +63,7 @@ export const toSubjectPayload = (f) => ({
     Code: str(f.code),
     Type: f.type,
     Stage: Number(f.stage),
+    Module: str(f.module), // '' = không thuộc module nào
   },
 })
 
@@ -125,6 +128,7 @@ export const toSubjectRow = (r) => ({
   code: r.objJson?.Code || '',
   type: r.objJson?.Type || '',
   stage: r.objJson?.Stage ?? '',
+  module: r.objJson?.Module || '',
   prg: r.prg || '',
   fees: toFeeForm(r.arrJson),
 })

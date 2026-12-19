@@ -2,7 +2,8 @@
 // lẫn server (kiểm tra lại, dựng tên) nên import tương đối PHẢI có đuôi .js.
 import { isQuarter } from './subjectTransformer.js'
 import {
-  COURSE_LECTURER_ROLES, COURSE_INDIVIDUAL_PAYMENT, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS
+  COURSE_LECTURER_ROLES, COURSE_INDIVIDUAL_PAYMENT, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS,
+  COURSE_COEF_BY_SUBJECT, COURSE_DEFAULT_COEF,
 } from '../schemas/courseSchema.js'
 import { PROGRAMS_BY_DOMAIN } from '../schemas/subjectSchema.js'
 
@@ -26,6 +27,9 @@ export const courseInQuarter = (course, quarter) => {
   const { start, end } = quarterRange(quarter)
   return !!course.startDate && !!course.endDate && course.startDate <= end && course.endDate >= start
 }
+
+// Hệ số mặc định theo mã môn (LDS, WM, DA = 0.4; LSI, IDM, MIS = 0.6; còn lại 1). Mã trống / không biết thì 1
+export const defaultCoefForSubject = (subjCode) => COURSE_COEF_BY_SUBJECT[str(subjCode).toUpperCase()] ?? COURSE_DEFAULT_COEF
 
 // Ký tự đầu của program, in hoa: 'Talent' -> 'T', 'PSO' -> 'P'
 export const prgLetter = (prg) => str(prg).charAt(0).toUpperCase()

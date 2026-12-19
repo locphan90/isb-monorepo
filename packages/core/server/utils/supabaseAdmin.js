@@ -46,6 +46,8 @@ const RPC_ERROR_STATUS = {
   LECTURER_NOT_FOUND: 404,
   STUDENT_NOT_FOUND: 404,
   STUDENT_DUPLICATED: 409,
+  PREMBA_NOT_INVITED: 403,
+  PREMBA_LOCKED: 409,
 }
 
 // Gọi RPC; lỗi nghiệp vụ trả về đúng mã (client dịch ra câu thông báo), lỗi khác chỉ log phía server

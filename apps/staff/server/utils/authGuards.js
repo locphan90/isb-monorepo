@@ -2,6 +2,9 @@
 // Kiểm tra quyền ở SERVER cho các API mới. Mọi danh tính lấy từ session (cookie đã ký), không nhận từ client.
 import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 
+// Phiên của site sinh viên (sinh viên, người đăng ký PRE-MBA) không bao giờ là nhân viên
+const NON_STAFF_ROLES = ['student', 'premba']
+
 // PHẢI khớp composables/usePermission.js
 const SUPER_ADMIN_RANKS = ['SYS', 'SYSADMIN']
 
@@ -13,7 +16,7 @@ export const escapeLike = (s) => s.replace(/[\\%_]/g, '\\$&')
 export const requireAdminAccess = async (event, menuKey, buttonKey = null) => {
   const { user } = await requireUserSession(event)
   const email = user?.email?.trim()
-  if (!email || user?.role === 'student') {
+  if (!email || NON_STAFF_ROLES.includes(user?.role)) {
     throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN' })
   }
 
@@ -45,7 +48,7 @@ export const requireAdminAccess = async (event, menuKey, buttonKey = null) => {
 export const requireStaffSession = async (event) => {
   const { user } = await requireUserSession(event)
   const email = user?.email?.trim()
-  if (!email || user?.role === 'student') {
+  if (!email || NON_STAFF_ROLES.includes(user?.role)) {
     throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN' })
   }
 

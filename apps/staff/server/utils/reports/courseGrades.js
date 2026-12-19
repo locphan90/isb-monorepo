@@ -29,7 +29,8 @@ export const courseGrades = defineReport({
 
   // Điểm A1..A4 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
   // CourseTotal = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô đều trống thì để trống).
-  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống.
+  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống; sinh viên thuộc domain khác thì bị bỏ.
+  // KHÔNG viết chú thích (-- hoặc /* */) trong chuỗi SQL bên dưới: hàm run_report_query từ chối (REPORT_SQL_REJECTED).
   sql: `
     select
       g.mssv                                                     as mssv,
@@ -52,7 +53,6 @@ export const courseGrades = defineReport({
     ) n
     where g.course_id = (:course_id)::bigint
       and coalesce(g.i_status, 1) = 1
-      -- bỏ sinh viên thuộc domain khác (mssv không còn trong tbl_student vẫn hiện)
       and not exists (select 1 from public.tbl_student o where o.mssv = g.mssv
                         and upper(btrim(coalesce(o.domain, ''))) <> upper(btrim(:student_domain)))
     order by g.mssv, g.id

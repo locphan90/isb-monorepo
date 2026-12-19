@@ -8,6 +8,9 @@
       <p class="login-hint">
         Sign in with Google using stage-1 student email.
       </p>
+      <p class="login-hint">
+        PRE-MBA applicants: sign in with the email address that received the registration link.
+      </p>
 
       <!-- Điều hướng cả trang (không dùng NuxtLink) vì OAuth chạy ở server -->
       <a href="/auth/google" class="google-btn">
@@ -40,6 +43,7 @@ const ERRORS = {
   not_registered: {
     message: 'This Google account is not registered with ISB. Contact the Registrar, or sign in with a different account.',
     color: 'warning',
+    
   },
   email_duplicated: {
     message: 'More than one student record uses this email. Please contact the Registrar.',
@@ -51,9 +55,13 @@ const ERRORS = {
 }
 
 onMounted(() => {
-  // Đã là phiên sinh viên thì vào thẳng trang profile
+  // Đã đăng nhập thì vào thẳng trang của mình (người đăng ký PRE-MBA vào trang đăng ký)
   if (loggedIn.value && user.value?.role === 'student') {
     navigateTo('/profile')
+    return
+  }
+  if (loggedIn.value && user.value?.role === 'premba') {
+    navigateTo('/premba-register')
     return
   }
 

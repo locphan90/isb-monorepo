@@ -5,10 +5,34 @@
     - Cột: PreID (= MSSV), Full Name, DOB, Gender, Phone No, Email, ID No, PRG, Status, Action (khai ở data/schemas/preOffer.js).
     - Filter Status: Prospect / Accepted / On Board (để trống = tất cả, kể cả Rejected).
     - Action: Google Drive (từ GDoc), Edit, Reject, Accept, On Board — mỗi action tự ẩn theo status của dòng và theo quyền nút.
+    - Đầu trang: ô email + nút "Send registration link" gửi link đăng ký PRE-MBA (form ở app sinh viên) cho người đăng ký.
+      Nhập nhiều email thì ngăn cách bằng ; (tối đa 20). Email đã được gửi link rồi thì báo lại, không gửi lần nữa. Cả khối ẩn nếu user không có quyền nút (pre_offer_send_link).
   Dữ liệu đọc / ghi qua /api/pre-offer* (server kiểm tra quyền menu admission-pre-offer và status).
 -->
 <template>
   <div class="pre-offer-page">
+    <!-- v-show (không phải v-if) để PermBtn luôn được mount và tự đăng ký nút vào cây Phân quyền -->
+    <div v-show="canSendLink" class="invite-bar">
+      <input
+        v-model="inviteEmail"
+        type="email"
+        placeholder="Applicant email(s) to send the PRE-MBA registration link (separate several with ;)..."
+        class="search-input"
+        aria-label="Applicant email"
+        @keyup.enter="onSendInvite"
+      />
+      <PermBtn
+        :menu-key="PRE_OFFER_MENU_KEY"
+        :btn-key="PRE_OFFER_BUTTONS.SEND_LINK"
+        label="Send registration link"
+        :loading="inviting"
+        @click="onSendInvite"
+      >
+        <AppIcon name="mdiEmailFastOutline" :size="18" class="mr-1" />
+        Send registration link
+      </PermBtn>
+    </div>
+
     <div class="table-toolbar">
       <select v-model="statusFilter" class="status-select" aria-label="Status" @change="onSearchEnter">
         <option :value="null">All statuses</option>
@@ -76,11 +100,13 @@
 </template>
 
 <script setup>
-import { PRE_OFFER_MENU_KEY, PRE_OFFER_COLUMNS, getPreOfferActionsFor } from '~/data/schemas/preOffer.js'
+import { PRE_OFFER_MENU_KEY, PRE_OFFER_BUTTONS, PRE_OFFER_COLUMNS, getPreOfferActionsFor } from '~/data/schemas/preOffer.js'
+import { parseInviteEmails } from '~/data/transformers/preOffer.js'
 import { PREMBA_STATUS_FILTER_OPTIONS, statusLabel } from '~/data/schemas/studentStatus.js'
 import * as preOfferRepository from '~/data/repositories/preOfferRepository.js'
 
 const snackbar = useSnackbarStore()
+const { canButton } = usePermission()
 const { run: runAction } = usePreOfferActions({ onChanged: () => load() })
 
 const search = ref('')
@@ -136,6 +162,58 @@ function goToPage(p) {
   load()
 }
 
+// ── Gửi link đăng ký PRE-MBA ──
+const canSendLink = computed(() => canButton(PRE_OFFER_MENU_KEY, PRE_OFFER_BUTTONS.SEND_LINK))
+const inviteEmail = ref('')
+const inviting = ref(false)
+
+// Ngày giờ Việt Nam dạng dd/mm/yyyy
+const formatSentDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }) : '')
+
+async function onSendInvite() {
+  if (inviting.value) return
+  const { emails, invalid } = parseInviteEmails(inviteEmail.value)
+  if (invalid.length) {
+    snackbar.trigger({ message: `Email is not valid: ${invalid[0]}`, color: 'error' })
+    return
+  }
+  if (!emails.length) {
+    snackbar.trigger({ message: 'Please enter an email address.', color: 'error' })
+    return
+  }
+  inviting.value = true
+  try {
+    const results = await preOfferRepository.sendPreOfferInvite(emails.join('; '))
+    const sent = results.filter((r) => r.status === 'sent')
+    const already = results.filter((r) => r.status === 'already')
+    const failed = results.filter((r) => r.status === 'failed')
+
+    const parts = []
+    if (sent.length) parts.push(sent.length === 1 ? `Registration link sent to ${sent[0].email}.` : `Registration link sent to ${sent.length} emails.`)
+    if (already.length) {
+      // Đã gửi trước đó: báo lại để không phải gửi lần nữa
+      const list = already.map((r) => {
+        const when = formatSentDate(r.sentAt)
+        return `${r.email}${when ? ` (${when})` : ''}${r.registered ? ' - already registered' : ''}`
+      })
+      parts.push(`Already sent before, no need to send again: ${list.join(', ')}.`)
+    }
+    if (failed.length) parts.push(`Could not send to: ${failed.map((r) => r.email).join(', ')}. Please try again.`)
+
+    snackbar.trigger({
+      message: parts.join(' '),
+      color: failed.length ? 'error' : already.length ? 'warning' : 'success',
+      timeout: results.length > 1 || already.length ? 8000 : undefined,
+    })
+    // Ô nhập chỉ giữ lại những email lỗi để bấm gửi lại
+    inviteEmail.value = failed.map((r) => r.email).join('; ')
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to send the link.', color: 'error' })
+  } finally {
+    inviting.value = false
+  }
+}
+
 // Form Edit: mở với dòng được chọn; các action còn lại chạy thẳng (usePreOfferActions)
 const editOpen = ref(false)
 const editRow = ref(null)
@@ -155,6 +233,7 @@ function onAction(action, row) {
 /* Bảng giãn hết khung ngang; nếu cột quá nhiều thì cuộn ngang thay vì xuống hàng */
 .table-scroll { width: 100%; overflow-x: auto; }
 
+.invite-bar,
 .table-toolbar {
   display: flex;
   gap: 8px;

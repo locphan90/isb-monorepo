@@ -8,13 +8,15 @@
   <div class="subject-page">
     <!-- ── Form thêm môn ─────────────────────────────────────────────── -->
     <div class="form-card native-fields">
-      <!-- Cả 6 ô nằm trên một hàng (màn hình hẹp tự xuống 3 rồi 2 ô một hàng) -->
+      <!-- Cả 7 ô nằm trên một hàng (màn hình hẹp tự xuống 3 rồi 2 ô một hàng) -->
       <div class="fields-row">
         <v-text-field v-model="form.subjCode" label="Subject code" :maxlength="SUBJECT_CODE_MAX" />
         <v-text-field v-model="form.subjName" label="Subject name" :maxlength="SUBJECT_TEXT_MAX" class="wide" />
         <v-text-field v-model="form.code" label="Code" :maxlength="SUBJECT_TEXT_MAX" />
         <v-select v-model="form.type" :items="SUBJECT_TYPES" label="Type" />
         <v-select v-model="form.stage" :items="SUBJECT_STAGES" label="Stage" />
+        <!-- Module không bắt buộc: để trống = môn không thuộc module nào (xóa bằng nút x) -->
+        <v-select v-model="form.module" :items="SUBJECT_MODULES" label="Module" clearable />
         <!-- Gợi ý theo domain nhưng vẫn nhập tay được -->
         <v-combobox
           v-model="form.prg"
@@ -53,7 +55,7 @@
         <table class="subjects">
           <thead>
             <tr>
-              <th>Subject code</th><th>Subject name</th><th>Code</th><th>Type</th><th>Stage</th>
+              <th>Subject code</th><th>Subject name</th><th>Code</th><th>Type</th><th>Stage</th><th>Module</th>
               <th>Program</th><th>Current fee</th><th class="col-actions">Actions</th>
             </tr>
           </thead>
@@ -64,6 +66,7 @@
               <td>{{ s.code || '—' }}</td>
               <td>{{ s.type }}</td>
               <td>{{ s.stage }}</td>
+              <td>{{ s.module || '—' }}</td>
               <td>{{ s.prg }}</td>
               <td>
                 <template v-if="currentFee(s)">
@@ -147,7 +150,7 @@
 
 <script setup>
 import {
-  SUBJECT_MENU_KEY, SUBJECT_BUTTONS, SUBJECT_TYPES, SUBJECT_STAGES, PROGRAMS_BY_DOMAIN,
+  SUBJECT_MENU_KEY, SUBJECT_BUTTONS, SUBJECT_TYPES, SUBJECT_STAGES, SUBJECT_MODULES, PROGRAMS_BY_DOMAIN,
   SUBJECT_CODE_MAX, SUBJECT_TEXT_MAX, emptySubjectForm, emptyFeePeriod,
 } from '~/data/schemas/subjectSchema'
 import { currentFeePeriod, formatAmount, toFeeForm, buildQuarterOptions } from '~/data/transformers/subjectTransformer'
@@ -272,7 +275,7 @@ async function confirmDelete() {
 
 .fields-row {
   display: grid;
-  grid-template-columns: 1.2fr 2.4fr 1fr 1.2fr 0.9fr 1.4fr;
+  grid-template-columns: 1.2fr 2.4fr 1fr 1.2fr 0.9fr 1fr 1.4fr;
   gap: 12px;
   align-items: start;
 }

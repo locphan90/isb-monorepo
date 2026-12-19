@@ -21,4 +21,9 @@ logs
 # Local env files (KHÔNG commit key thật)
 .env
 .env.*
+<<<<<<< HEAD
+
+=======
+!.env.example
 sql
+>>>>>>> f872f6307bb73aa3745b429e917aecbed2021bb4
