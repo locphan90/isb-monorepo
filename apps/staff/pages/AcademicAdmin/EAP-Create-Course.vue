@@ -1,15 +1,699 @@
-<!--
-  Academic Admin > Create Course (domain EAP)
-  Trang tạm để TRẮNG, sẽ làm sau. Menu của trang này khai ở config/menu.js (key `academic-course-create-eap`, domain EAP): có node phân quyền
-  RIÊNG, tách khỏi trang MBA-Create-Course. Khi làm trang, nút nào cần phân quyền thì dùng PermBtn với COURSE_EAP_MENU_KEY (data/schemas/courseSchema.js):
-    <PermBtn :menu-key="COURSE_EAP_MENU_KEY" btn-key="ten_nut" label="Tên nút" @click="...">...</PermBtn>
-  Nút sẽ tự xuất hiện dưới node "Create Course (EAP)" trong cây phân quyền (User Manager / Access Menu) sau khi trang được mở một lần;
-  API của trang EAP kiểm tra quyền bằng requireAdminAccess(event, COURSE_EAP_MENU_KEY, btn).
--->
 <template>
-  <div />
+  <div class="course-page">
+    <div class="form-card native-fields">
+      <!-- Tất cả ô nhập trên một dòng: Subject, Quarter, Program, Lecturer, Rate, Coefficient, PIC (hẹp quá thì tự xuống dòng) -->
+      <div class="input-row">
+        <div class="cell c-subject">
+          <v-autocomplete
+            v-model="form.subject_key"
+            :items="['EAP1','EAP2','EAP3','EAP4','EAP5','GUP']"
+            item-title="title"
+            item-value="key"
+            :loading="loadingSubjects"
+            label="Subject"
+            no-data-text="No subjects for this domain"
+          />
+        </div>
+        <div class="cell c-quarter">
+          <v-select
+            v-model="form.quarter"
+            :items="quarterOptions"
+            label="Quarter"
+            :hint="periodHint"
+            persistent-hint
+          />
+        </div>
+        <div class="cell c-program">
+          <template v-if="programNaming">
+            <!-- Môn có program hợp lệ: chỉ đọc. Môn cũ (prg lưu tên domain): chọn program của lớp -->
+            <v-text-field
+              v-if="!subject || subject.programOk"
+              :model-value="subject?.prg || ''"
+              label="Program"
+              readonly
+              :hint="classPreview ? `Class: ${classPreview}` : ''"
+              persistent-hint
+            />
+            <v-select
+              v-else
+              v-model="form.program"
+              :items="programOptions"
+              label="Program"
+              :hint="classPreview ? `Class: ${classPreview}` : `This subject has no valid program (saved as '${subject.prg}'). Pick the program of this class.`"
+              persistent-hint
+            />
+          </template>
+          <!-- Domain chưa có quy tắc tự đặt tên (vd WSU): nhập tay lớp -->
+          <v-text-field v-else v-model="form.class_name" label="Class" placeholder="T1" />
+        </div>
+        <div class="cell c-lecturer">
+          <v-autocomplete
+            v-model="form.lecturers[0].lecturer"
+            :items="lecturerOptions"
+            item-title="name"
+            item-value="email"
+            return-object
+            clearable
+            label="Lecturer"
+            no-data-text="No lecturers yet. Add them in Lecturer Profile"
+          />
+        </div>
+        <div class="cell c-rate">
+          <v-select
+            v-model="form.rate_ids"
+            :items="rateItems"
+            item-title="title"
+            item-value="id"
+            multiple
+            chips
+            closable-chips
+            :loading="rateInfo?.loading === true"
+            :disabled="!rateItems.length"
+            label="Rate"
+            :hint="rateNote.text"
+            persistent-hint
+            :error="rateNote.warn"
+          />
+        </div>
+        <div class="cell c-pic">
+          <v-select
+            v-model="form.pic"
+            :items="picOptions"
+            :loading="loadingPics"
+            label="PIC"
+            clearable
+            no-data-text="No PIC configured for this domain"
+          />
+        </div>
+      </div>
+
+      <div class="divider" />
+
+      <!-- Course name - Subject type: tự điền theo môn, quý, program nên chỉ hiện dạng nhãn nối nhau -->
+      <div class="course-label">
+        <span class="label">Course</span>
+        <span class="value">{{ courseLabel }}</span>
+        <span v-if="programNaming" class="hint">The class number is assigned when the course is created.</span>
+      </div>
+
+      <div class="divider" />
+
+      <div class="actions">
+        <v-btn :loading="saving" @click="create">Create Course</v-btn>
+        <v-btn variant="text" @click="clearForm">Reset</v-btn>
+      </div>
+    </div>
+
+    <!-- ── Danh sách khóa ─────────────────────────────────────────────── -->
+    <div class="form-card native-fields">
+      <div class="section-head">
+        <span class="label">Courses</span>
+        <div class="list-tools">
+          <v-text-field v-model="search" label="Search course, subject or PIC" density="compact" hide-details clearable class="search" />
+          <v-select
+            v-model="searchQuarter"
+            :items="searchQuarterOptions"
+            label="Quarter"
+            density="compact"
+            hide-details
+            clearable
+            class="search-quarter"
+          />
+        </div>
+      </div>
+
+      <v-progress-linear v-if="loadingCourses" indeterminate />
+      <p v-else-if="!visibleCourses.length" class="hint">
+        {{ hasFilter ? 'No courses match your search.' : 'No active courses. Use the search to find past courses.' }}
+      </p>
+
+      <div v-if="visibleCourses.length" class="table-wrap">
+        <table class="courses">
+          <thead>
+            <tr>
+              <th>Course</th><th>Subject</th><th>Period</th><th>Status</th><th>PIC</th>
+              <th>Coef</th><th>Rate</th><th>Lecturers</th><th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in visibleCourses" :key="c.id">
+              <td class="nowrap">{{ c.courseName }}</td>
+              <td>{{ c.subject }}</td>
+              <td class="nowrap">{{ c.startDate }} → {{ c.endDate }}</td>
+              <td><span class="status" :class="c.status">{{ STATUS_LABEL[c.status] }}</span></td>
+              <td>{{ c.pic || '—' }}</td>
+              <td>{{ c.coef ?? '—' }}</td>
+              <td class="nowrap">{{ courseRatesText(c) || '—' }}</td>
+              <td>{{ c.lecturers.length ? c.lecturers.map(l => l.name).join(', ') : '—' }}</td>
+              <td class="col-actions">
+                <!-- Nút dạng icon (thứ tự: Edit, Students, Grades); rê chuột vào hiện tên nút. Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
+                <v-tooltip text="Edit" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block mr-1">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.EDIT"
+                        label="Edit"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Edit"
+                        @click="openEdit(c)"
+                      ><AppIcon name="mdiPencil" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Students" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block mr-1">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.STUDENTS"
+                        label="Students"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Students"
+                        @click="openStudents(c)"
+                      ><AppIcon name="mdiAccountGroup" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Grades" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block mr-1">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.GRADES"
+                        label="Grades"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Grades"
+                        @click="openGrades(c)"
+                      ><AppIcon name="mdiClipboardListOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Exam list (Excel)" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block mr-1">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.EXAM_LIST"
+                        label="Exam list"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="Exam list"
+                        @click="openExamList(c)"
+                      ><AppIcon name="mdiFileExcelOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="MarkSheet (Excel)" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block">
+                      <PermBtn
+                        :menu-key="COURSE_MENU_KEY"
+                        :btn-key="COURSE_BUTTONS.MARK_SHEET"
+                        label="MarkSheet"
+                        icon
+                        size="small"
+                        variant="tonal"
+                        aria-label="MarkSheet"
+                        :loading="markSheetLoadingId === c.id"
+                        :disabled="!!markSheetLoadingId"
+                        @click="downloadMarkSheetFile(c)"
+                      ><AppIcon name="mdiFileTableOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Sửa khóa ───────────────────────────────────────────────────── -->
+    <v-dialog v-model="editDialog" max-width="1000" persistent>
+      <v-card class="native-fields">
+        <v-card-title>Edit course — {{ editTarget?.courseName }}</v-card-title>
+        <v-card-text>
+          <p class="hint edit-info">
+            {{ editTarget?.subject }} · {{ editTarget?.startDate }} → {{ editTarget?.endDate }} ·
+            Rate {{ courseRatesText(editTarget) || 'not set' }}.
+            The course name, subject, quarter and rate cannot be changed.
+          </p>
+          <v-row>
+            <v-col cols="12" md="3">
+              <v-text-field v-model.number="editForm.coef" type="number" step="0.1" min="0" label="Coefficient" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-select
+                v-model="editForm.pic"
+                :items="editPicOptions"
+                label="PIC"
+                clearable
+                no-data-text="No PIC configured for this domain"
+              />
+            </v-col>
+          </v-row>
+          <CourseLecturerRows
+            v-model="editForm.lecturers"
+            :options="lecturerOptions"
+            :defaults="editDefaults"
+            :rate-options="editTarget?.rates || []"
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="savingEdit" @click="editDialog = false">Cancel</v-btn>
+          <v-btn :loading="savingEdit" @click="saveEdit">Save</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- ── Danh sách sinh viên của khóa (báo cáo dùng chung, xem + xuất PDF) ── -->
+    <ReportViewer
+      v-model="studentsOpen"
+      report-key="course-students"
+      :params="{ course_id: studentsCourse?.id }"
+      :title="`Students — ${studentsCourse?.courseName || ''}`"
+    />
+
+    <!-- ── Exam list của khóa: chọn số nhóm rồi tải file Excel theo template ── -->
+    <v-dialog v-model="examOpen" max-width="420" persistent>
+      <v-card class="native-fields">
+        <v-card-title>Exam list — {{ examCourse?.courseName }}</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model.number="examGroups"
+            type="number"
+            :min="1"
+            :max="EXAM_LIST_MAX_GROUPS"
+            label="Number of groups"
+            :hint="`Students are split evenly in list order. Each group gets a list sheet (D1, D2...) and a signature sheet (S1, S2...).`"
+            persistent-hint
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="examLoading" @click="examOpen = false">Cancel</v-btn>
+          <v-btn :loading="examLoading" @click="downloadExam">Download Excel</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- ── Bảng điểm của khóa (báo cáo dùng chung, xem + xuất PDF) ── -->
+    <ReportViewer
+      v-model="gradesOpen"
+      report-key="course-grades"
+      :params="{ course_id: gradesCourse?.id }"
+      :title="`Grades — ${gradesCourse?.courseName || ''}`"
+    />
+  </div>
 </template>
 
 <script setup>
+import { COURSE_MENU_KEY, COURSE_BUTTONS, emptyCourseForm } from '~/data/schemas/courseSchema'
+import { EXAM_LIST_MAX_GROUPS, examListFileName } from '~/data/transformers/examListModel'
+import { markSheetFileName } from '~/data/transformers/markSheetModel'
+import { courseToEditForm, courseRatesText, courseDefaultRate } from '~/data/transformers/courseTransformer'
+import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
+import {
+  courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram
+} from '~/data/transformers/courseRules'
+
 definePageMeta({ title: 'Create Course — Academic Admin' })
+
+const { fetchSubjects, fetchCourseNames, fetchRates, fetchPics, createCourse, fetchCourses, updateCourse } = useCourseData()
+const { fetchLecturers } = useLecturerData()
+const snackbar = useSnackbarStore()
+const { user } = storeToRefs(useUserStore())
+
+const form = reactive(emptyCourseForm())
+const subjectOptions = ref([])
+const lecturerOptions = ref([])
+const picOptions = ref([])
+const loadingPics = ref(false)
+const loadingSubjects = ref(false)
+const saving = ref(false)
+
+// Quý để chọn: từ quý hiện tại (giờ Việt Nam), đủ 2 năm, giống form Rate
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+const quarterOptions = buildQuarterOptions(today)
+
+const domain = computed(() => user.value.domain)
+const subject = computed(() => subjectOptions.value.find(s => s.key === form.subject_key) || null)
+const programNaming = computed(() => isProgramNaming(domain.value)) // true: tên lớp theo program; false: nhập tay Class
+const programOptions = computed(() => knownPrograms(domain.value))
+// Đổi môn thì bỏ program đã chọn tay của môn trước
+watch(() => form.subject_key, () => { form.program = '' })
+
+// Dữ liệu dựng tên: mã môn lấy từ môn đã chọn; program = prg của môn nếu hợp lệ, không thì program đã chọn
+const nameInput = computed(() => ({
+  domain: domain.value,
+  subjCode: subject.value?.value || '',
+  program: resolveProgram(domain.value, subject.value?.prg, form.program),
+  quarter: form.quarter,
+  className: form.class_name
+}))
+
+// Số thứ tự dự kiến: lấy tên các khóa đang dùng cùng tiền tố (DB mới là nơi chốt số khi tạo)
+const existingNames = ref([])
+let namesRequest = 0
+const prefix = computed(() => {
+  const plan = courseNamePlan(nameInput.value)
+  return plan?.numbered ? plan.name : ''
+})
+watch(prefix, async (p) => {
+  const id = ++namesRequest
+  existingNames.value = []
+  if (!p) return
+  const names = await fetchCourseNames(p)
+  if (id === namesRequest) existingNames.value = names
+}, { immediate: true })
+
+const courseName = computed(() => previewCourseName(nameInput.value, existingNames.value))
+// Nhãn "Course name - Subject type"; thiếu phần nào thì chỉ hiện phần có
+const courseLabel = computed(() => [courseName.value, subject.value?.type].filter(Boolean).join(' - ') || '—')
+// Phần lớp dự kiến (chỉ khi tên theo program) = phần sau dấu '_' cuối cùng của tên, vd BAP_Q426_T2 -> T2
+const classPreview = computed(() =>
+  programNaming.value && courseName.value ? courseName.value.slice(courseName.value.lastIndexOf('_') + 1) : ''
+)
+
+// Khóa kéo dài cả quý: hiện khoảng ngày được suy ra để người dùng biết
+const periodHint = computed(() => {
+  if (!form.quarter) return 'Course runs for the whole quarter'
+  const { start, end } = quarterRange(form.quarter)
+  return `${start} → ${end}`
+})
+
+// Các Rate hợp lệ: tra theo loại môn của môn học và quý đã chọn (server quyết định; giai đoạn được phép trùng nên có thể nhiều Rate)
+const rateInfo = ref(null)
+let rateRequest = 0
+watch([subject, () => form.quarter, domain], async ([subj, quarter, d]) => {
+  const id = ++rateRequest
+  form.rate_ids = []
+  if (!subj || !quarter || !d) { rateInfo.value = null; return }
+  rateInfo.value = { loading: true }
+  const info = await fetchRates(d, subj, quarter)
+  if (id !== rateRequest) return
+  rateInfo.value = info
+  // Chỉ có đúng một Rate thì chọn sẵn (giống cách cũ); nhiều Rate thì để người dùng chọn
+  if (info.rates?.length === 1) form.rate_ids = [info.rates[0].id]
+}, { immediate: true })
+
+const rateItems = computed(() =>
+  (rateInfo.value?.rates || []).map(r => ({
+    id: r.id,
+    title: `${formatAmount(r.rate)} (${r.validFrom} → ${r.validThru || 'no end'})`
+  }))
+)
+// Các Rate đã chọn theo thứ tự chọn: Rate đầu tiên là Rate mặc định của giảng viên
+const selectedRates = computed(() =>
+  form.rate_ids.map(id => (rateInfo.value?.rates || []).find(r => r.id === id)).filter(Boolean)
+)
+const rateNote = computed(() => rateHint(rateInfo.value, form.quarter))
+
+// Mặc định cho phần giảng viên: Rate đã chọn, ngày đầu / cuối của quý
+const defaultRate = computed(() => selectedRates.value[0]?.rate ?? 0)
+const courseDates = computed(() => (form.quarter ? quarterRange(form.quarter) : { start: '', end: '' }))
+const lecturerDefaults = computed(() => ({
+  cost_up: defaultRate.value,
+  start_date: courseDates.value.start,
+  end_date: courseDates.value.end
+}))
+// Đổi Rate / quý thì cập nhật các dòng giảng viên CHƯA bị sửa tay (còn trống / bằng 0 hoặc đang bằng mặc định cũ)
+watch(defaultRate, (now, before) => {
+  for (const l of form.lecturers) {
+    if (!Number(l.cost_up) || Number(l.cost_up) === Number(before)) l.cost_up = now
+  }
+})
+watch(courseDates, (now, before) => {
+  for (const l of form.lecturers) {
+    if (!l.start_date || l.start_date === before.start) l.start_date = now.start
+    if (!l.end_date || l.end_date === before.end) l.end_date = now.end
+  }
+})
+
+const clearForm = () => Object.assign(form, emptyCourseForm())
+
+// Môn học chỉ lấy theo domain đang chọn; đổi domain thì tải lại và bỏ môn đang chọn
+watch(() => user.value.domain, async (d) => {
+  form.subject_key = ''
+  loadingSubjects.value = true
+  try {
+    subjectOptions.value = await fetchSubjects(d)
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to load subjects.', color: 'error' })
+  } finally {
+    loadingSubjects.value = false
+  }
+}, { immediate: true })
+
+// PIC theo domain đang chọn: đổi domain thì tải lại danh sách và bỏ PIC đang chọn
+let picRequest = 0
+watch(() => user.value.domain, async (d) => {
+  const id = ++picRequest
+  form.pic = ''
+  picOptions.value = []
+  if (!d) return
+  loadingPics.value = true
+  try {
+    const emails = await fetchPics(d)
+    if (id === picRequest) picOptions.value = emails
+  } catch (e) {
+    if (id === picRequest) snackbar.trigger({ message: e.message || 'Failed to load PIC list.', color: 'error' })
+  } finally {
+    if (id === picRequest) loadingPics.value = false
+  }
+}, { immediate: true })
+
+onMounted(async () => {
+  try {
+    lecturerOptions.value = await fetchLecturers()
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to load lecturers.', color: 'error' })
+  }
+})
+
+// ── Danh sách sinh viên của khóa (nút Students) ─────────────────────────────
+const studentsOpen = ref(false)
+const studentsCourse = ref(null)
+const openStudents = (c) => {
+  studentsCourse.value = c
+  studentsOpen.value = true
+}
+
+// ── Exam list của khóa (nút Exam list): file Excel theo template, chia sinh viên thành các nhóm ─────────
+const { downloadExamList, downloadMarkSheet } = useReport()
+const examOpen = ref(false)
+const examCourse = ref(null)
+const examGroups = ref(2)
+const examLoading = ref(false)
+const openExamList = (c) => {
+  examCourse.value = c
+  examOpen.value = true
+}
+const downloadExam = async () => {
+  const groups = Number(examGroups.value)
+  if (!Number.isInteger(groups) || groups < 1 || groups > EXAM_LIST_MAX_GROUPS) {
+    snackbar.trigger({ message: `Number of groups must be a whole number from 1 to ${EXAM_LIST_MAX_GROUPS}.`, color: 'error' })
+    return
+  }
+  examLoading.value = true
+  try {
+    await downloadExamList(examCourse.value.id, groups, examListFileName(examCourse.value.courseName))
+    examOpen.value = false
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to create the exam list.', color: 'error' })
+  } finally {
+    examLoading.value = false
+  }
+}
+
+// ── MarkSheet của khóa (nút MarkSheet): tải thẳng file Excel, mỗi lần một khóa ─────────
+const markSheetLoadingId = ref(0)
+const downloadMarkSheetFile = async (c) => {
+  if (markSheetLoadingId.value) return
+  markSheetLoadingId.value = c.id
+  try {
+    await downloadMarkSheet(c.id, markSheetFileName(c.courseName))
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to create the MarkSheet.', color: 'error' })
+  } finally {
+    markSheetLoadingId.value = 0
+  }
+}
+
+// ── Bảng điểm của khóa (nút Grades) ─────────────────────────────────────────
+const gradesOpen = ref(false)
+const gradesCourse = ref(null)
+const openGrades = (c) => {
+  gradesCourse.value = c
+  gradesOpen.value = true
+}
+
+// ── Danh sách khóa ──────────────────────────────────────────────────────────
+const STATUS_LABEL = { running: 'In progress', upcoming: 'Upcoming', ended: 'Ended' }
+const courses = ref([])
+const loadingCourses = ref(false)
+const search = ref('')
+const searchQuarter = ref('') // lọc theo quý 'YYYYQn'; '' = mọi quý
+
+// Quý để lọc: 12 quý trước đến 7 quý sau quý hiện tại (xem được cả khóa cũ), xếp từ mới đến cũ
+const searchQuarterOptions = buildQuarterOptions(`${Number(today.slice(0, 4)) - 3}${today.slice(4)}`, 20).reverse()
+// Đang tìm (có chữ hoặc có chọn quý): lấy cả khóa đã kết thúc; không tìm thì chỉ khóa chưa kết thúc
+const hasFilter = computed(() => !!(search.value || '').trim() || !!searchQuarter.value)
+
+let courseListRequest = 0
+async function loadCourses() {
+  const id = ++courseListRequest
+  if (!domain.value) { courses.value = []; return }
+  loadingCourses.value = true
+  try {
+    const rows = await fetchCourses(domain.value, hasFilter.value)
+    if (id === courseListRequest) courses.value = rows
+  } catch (e) {
+    if (id === courseListRequest) snackbar.trigger({ message: e.message || 'Failed to load courses.', color: 'error' })
+  } finally {
+    if (id === courseListRequest) loadingCourses.value = false
+  }
+}
+// Đổi domain, hoặc chuyển giữa "không tìm" và "đang tìm" thì tải lại (gõ thêm chữ khi đang tìm không gọi lại server)
+watch([domain, hasFilter], loadCourses, { immediate: true })
+
+const visibleCourses = computed(() => {
+  const q = (search.value || '').trim().toLowerCase()
+  return courses.value.filter(c =>
+    (!q || `${c.courseName} ${c.subject} ${c.pic}`.toLowerCase().includes(q)) &&
+    (!searchQuarter.value || courseInQuarter(c, searchQuarter.value))
+  )
+})
+
+// ── Sửa khóa ────────────────────────────────────────────────────────────────
+const editDialog = ref(false)
+const editTarget = ref(null)
+const editForm = reactive({ coef: 1, pic: '', lecturers: [] })
+// Mặc định cho dòng giảng viên mới trong hộp thoại sửa: Rate đầu tiên của khóa, ngày đầu / cuối của khóa
+const editDefaults = computed(() => ({
+  cost_up: courseDefaultRate(editTarget.value),
+  start_date: editTarget.value?.startDate || '',
+  end_date: editTarget.value?.endDate || ''
+}))
+const savingEdit = ref(false)
+// PIC hiện tại của khóa có thể không còn trong danh sách của domain: vẫn hiện để không bị mất khi xem
+const editPicOptions = computed(() => {
+  const cur = editTarget.value?.pic
+  return cur && !picOptions.value.includes(cur) ? [cur, ...picOptions.value] : picOptions.value
+})
+
+function openEdit(c) {
+  editTarget.value = c
+  Object.assign(editForm, courseToEditForm(c))
+  editDialog.value = true
+}
+
+async function saveEdit() {
+  savingEdit.value = true
+  try {
+    const saved = await updateCourse(editTarget.value.id, editForm, domain.value)
+    snackbar.trigger({ message: `Course ${saved.courseName} updated.`, color: 'success' })
+    editDialog.value = false
+    await loadCourses()
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to update course.', color: 'error' })
+  } finally {
+    savingEdit.value = false
+  }
+}
+
+async function create() {
+  saving.value = true
+  try {
+    const course = await createCourse({ ...form }, subject.value, domain.value)
+    // Khóa luôn được tạo; cảnh báo nếu chưa có Rate hoặc không lưu được phần chi tiết (PIC, Rate, ngày dạy, chi phí khác)
+    const warnings = []
+    if (course.detailsSaved === false) warnings.push('but the rates, lecturer details and PIC could not be saved, please contact the administrator')
+    else if (!course.rates?.length) warnings.push('without a rate (none selected or none found for this subject type and quarter)')
+    snackbar.trigger(
+      warnings.length
+        ? { message: `Course ${course.courseName} created ${warnings.join(' and ')}.`, color: 'warning' }
+        : { message: `Course ${course.courseName} created.`, color: 'success' }
+    )
+    clearForm()
+    existingNames.value = []
+    loadCourses()
+  } catch (e) {
+    snackbar.trigger({ message: e.message || 'Failed to create course.', color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
 </script>
+
+<style scoped>
+.course-page { max-width: none; width: 100%; display: flex; flex-direction: column; gap: 1rem; }
+
+.form-card {
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.hint { font-size: 0.8rem; color: #64748b; }
+/* Nhãn Course name - Subject type */
+.input-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 0.75rem; }
+.input-row .cell { min-width: 0; }
+.input-row .c-subject { flex: 2 1 220px; }
+.input-row .c-quarter { flex: 1 1 150px; }
+.input-row .c-program { flex: 1 1 140px; }
+.input-row .c-lecturer { flex: 2 1 200px; }
+.input-row .c-rate { flex: 2 1 230px; }
+.input-row .c-coef { flex: 0 1 110px; }
+.input-row .c-pic { flex: 1.5 1 180px; }
+.course-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5rem 0.75rem; }
+.course-label .value { font-size: 1rem; font-weight: 600; color: #0f172a; }
+.edit-info { margin-bottom: 1rem; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.list-tools { display: flex; align-items: center; gap: 1rem; }
+.list-tools .search { min-width: 260px; }
+.list-tools .search-quarter { min-width: 150px; }
+
+.table-wrap { overflow-x: auto; }
+table.courses { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.courses th {
+  text-align: left; font-size: 0.8rem; font-weight: 600; color: #64748b;
+  padding: 0.5rem 0.75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+table.courses td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.nowrap { white-space: nowrap; }
+.col-actions { white-space: nowrap; text-align: right; }
+
+.status { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.status.running { background: #dcfce7; color: #166534; }
+.status.upcoming { background: #dbeafe; color: #1e40af; }
+.status.ended { background: #f1f5f9; color: #64748b; }
+
+.divider {
+  border: none;
+  border-top: 1px solid #f1f5f9;
+  margin: 0;
+}
+
+.actions { display: flex; gap: 0.5rem; padding-top: 0.25rem; }
+</style>
