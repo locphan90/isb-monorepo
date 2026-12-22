@@ -587,13 +587,19 @@ watch(() => user.value.domain, async (d) => {
   }
 }, { immediate: true })
 
-onMounted(async () => {
+// Giảng viên theo domain đang chọn: đổi domain thì tải lại và bỏ giảng viên đang chọn trên form tạo khóa
+let lecturerRequest = 0
+watch(() => user.value.domain, async (d, before) => {
+  const id = ++lecturerRequest
+  if (before) for (const l of form.lecturers) l.lecturer = null
+  lecturerOptions.value = []
   try {
-    lecturerOptions.value = await fetchLecturers()
+    const list = await fetchLecturers(d)
+    if (id === lecturerRequest) lecturerOptions.value = list
   } catch (e) {
-    snackbar.trigger({ message: e.message || 'Failed to load lecturers.', color: 'error' })
+    if (id === lecturerRequest) snackbar.trigger({ message: e.message || 'Failed to load lecturers.', color: 'error' })
   }
-})
+}, { immediate: true })
 
 // ── Danh sách sinh viên của khóa (nút Students) ─────────────────────────────
 const studentsOpen = ref(false)

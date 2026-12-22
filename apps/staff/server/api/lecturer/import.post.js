@@ -5,12 +5,14 @@
 // Trả về: { total, created, updated, skipped: [{ row, name, reason }] } (row = số dòng trong file).
 import { LECTURER_MENU_KEY, LECTURER_IMPORT_MAX_ROWS, LECTURER_IMPORT_MAX_BYTES } from '~/data/schemas/lecturerSchema'
 import { mapLegacyLecturer } from '~/data/transformers/lecturerImport'
+import { selectedDomain } from '../../utils/studentDomain'
 
 const CONCURRENCY = 5
 const LEGACY_FIELDS = ['GDoc', 'Contracts', 'Docs'] // trường được bổ sung cho giảng viên đã có
 
 export default defineEventHandler(async (event) => {
   const { email: user } = await requireAdminAccess(event, LECTURER_MENU_KEY)
+  const domain = await selectedDomain(event) // giảng viên mới import thuộc domain đang chọn
 
   const parts = await readMultipartFormData(event)
   const file = parts?.find((p) => p.name === 'file' && p.filename)
@@ -49,7 +51,7 @@ export default defineEventHandler(async (event) => {
     }
     try {
       const p = parseLecturerBody(mapped.payload) // kiểm tra lại bằng đúng bộ kiểm tra của form Lecturer Profile
-      await rpcOrThrow(event, 'save_lecturer', {
+      const id = await rpcOrThrow(event, 'save_lecturer', {
         p_id: null,
         p_email: p.email,
         p_full_name: p.fullName,
@@ -60,6 +62,7 @@ export default defineEventHandler(async (event) => {
         p_obj_json: p.objJson,
         p_user: user,
       })
+      await setLecturerDomain(event, id, domain)
       created++
     } catch (e) {
       const code = e?.statusMessage

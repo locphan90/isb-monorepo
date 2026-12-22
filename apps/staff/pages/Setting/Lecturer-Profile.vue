@@ -184,6 +184,7 @@ definePageMeta({ title: 'Lecturer Profile — Academic Admin' })
 
 const { fetchLecturerGrid, fetchLecturer, saveLecturer, changeLecturerStatus } = useLecturerData()
 const snackbar = useSnackbarStore()
+const { user } = storeToRefs(useUserStore())
 
 const mode = ref('list') // 'list' = lưới (mặc định), 'form' = nhập / sửa
 const rows = ref([])
@@ -329,6 +330,16 @@ function rowActions(r) {
 }
 
 onMounted(loadGrid)
+
+// Lưới theo domain đang chọn ở header: đổi domain thì bỏ form đang mở và tải lại
+watch(() => user.value.domain, async (_, before) => {
+  if (!before) return // lần nạp đầu đã có onMounted
+  backToList()
+  confirm.open = false
+  checklist.open = false
+  rows.value = []
+  await loadGrid()
+})
 </script>
 
 <style scoped>

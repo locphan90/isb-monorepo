@@ -152,7 +152,7 @@ const toBase64 = (buffer) => {
   return btoa(bin)
 }
 
-const loadFonts = async () => {
+export const loadReportFonts = async () => {
   if (fontCache) return fontCache
   const get = async (path) => {
     const res = await fetch(path)
@@ -166,7 +166,7 @@ const loadFonts = async () => {
 // Tạo đối tượng jsPDF từ model (tải jsPDF + font ở lần đầu)
 export const createReportPdf = async (model) => {
   const [{ jsPDF }, { default: autoTable }, fonts] = await Promise.all([
-    import('jspdf'), import('jspdf-autotable'), loadFonts(),
+    import('jspdf'), import('jspdf-autotable'), loadReportFonts(),
   ])
   const doc = new jsPDF({ orientation: model.orientation, unit: 'mm', format: 'a4' })
   registerReportFonts(doc, fonts.regular, fonts.bold)

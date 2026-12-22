@@ -91,3 +91,36 @@ export const parseLecturerBody = (body) => {
     objJson
   }
 }
+
+// Ghi cột domain của giảng viên. Chỉ ghi khi còn trống: sửa hồ sơ ở domain khác không chuyển giảng viên sang domain đó.
+export const setLecturerDomain = async (event, id, domain) => {
+  const { error } = await useSupabaseAdmin(event)
+    .from('tbl_lecturer')
+    .update({ domain })
+    .eq('id', id)
+    .or('domain.is.null,domain.eq.')
+  if (error) {
+    console.error('[lecturer] save domain failed:', error.message)
+    throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
+  }
+}
+
+// Id các giảng viên thuộc domain (mọi trạng thái)
+export const loadLecturerIdsInDomain = async (event, domain) => {
+  const { data, error } = await useSupabaseAdmin(event).from('tbl_lecturer').select('id').eq('domain', domain).limit(5000)
+  if (error) {
+    console.error('[lecturer] domain query failed:', error.message)
+    throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
+  }
+  return new Set((data || []).map((r) => Number(r.id)))
+}
+
+// Hồ sơ thuộc domain khác coi như không tồn tại (404)
+export const assertLecturerDomain = async (event, id, domain) => {
+  const { data, error } = await useSupabaseAdmin(event).from('tbl_lecturer').select('domain').eq('id', id).maybeSingle()
+  if (error) {
+    console.error('[lecturer] domain query failed:', error.message)
+    throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
+  }
+  if (!data || data.domain !== domain) throw createError({ statusCode: 404, statusMessage: 'LECTURER_NOT_FOUND' })
+}

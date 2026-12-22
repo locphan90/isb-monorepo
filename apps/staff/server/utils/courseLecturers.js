@@ -3,12 +3,12 @@
 // - keepNames: Map email(thường) -> tên của các giảng viên ĐÃ có sẵn trong khóa. Giảng viên này vẫn được giữ lại khi sửa khóa
 //   dù sau đó đã ngừng hoạt động (nếu không, chỉ sửa PIC cũng bị từ chối vì một giảng viên cũ).
 // - defaults: { start, end } = ngày đầu / cuối của khóa; giảng viên không có ngày dạy thì lấy hai ngày này.
-export const normalizeCourseLecturers = async (event, rawList, keepNames = new Map(), defaults = {}) => {
-  const active = await loadActiveLecturers(event)
+export const normalizeCourseLecturers = async (event, rawList, keepNames = new Map(), defaults = {}, domain = undefined) => {
+  const active = await loadActiveLecturers(event, domain)
   return (rawList ?? []).map((l) => {
     const email = String(l.email).trim().toLowerCase()
     const name = active.get(email) ?? keepNames.get(email)
-    if (!name) throwInvalid('One of the selected lecturers is not an active lecturer.')
+    if (!name) throwInvalid('One of the selected lecturers is not an active lecturer of this domain.')
     return {
       email,
       name,

@@ -1,9 +1,9 @@
 // Repository: nơi DUY NHẤT gọi API hồ sơ giảng viên (bảng tbl_lecturer).
 // Trình duyệt không chạm bảng: server kiểm tra quyền rồi gọi hàm SQL bằng service role.
 export const lecturerRepository = {
-  // Giảng viên đang hoạt động, chỉ phần nhẹ (id, email, full_name, type) -> dùng cho ô chọn
-  async list() {
-    return await $fetch('/api/lecturer')
+  // Giảng viên đang hoạt động của một domain, chỉ phần nhẹ (id, email, full_name, type) -> dùng cho ô chọn
+  async list(domain) {
+    return await $fetch('/api/lecturer', { query: { domain } })
   },
 
   // Hồ sơ đầy đủ một giảng viên (gồm dữ liệu nhạy cảm) -> { id, email, full_name, type, ..., obj_json }

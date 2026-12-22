@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
   })
 
   // Giảng viên chọn từ danh sách tbl_lecturer: kiểm tra lại ở server và dùng tên chuẩn trong DB; ngày dạy trống = cả quý
-  const lecturers = await normalizeCourseLecturers(event, body.lecturers, new Map(), { start, end })
+  const lecturers = await normalizeCourseLecturers(event, body.lecturers, new Map(), { start, end }, domain)
 
   const course = await rpcOrThrow(event, 'create_course', {
     p_domain: domain,

@@ -13,8 +13,9 @@ export const useLecturerData = () => {
     }
   }
 
-  async function fetchLecturers() {
-    return toLecturerOptions(await wrap(() => repo.list()))
+  async function fetchLecturers(domain) {
+    if (!domain) return []
+    return toLecturerOptions(await wrap(() => repo.list(domain)))
   }
 
   async function fetchLecturer(id) {

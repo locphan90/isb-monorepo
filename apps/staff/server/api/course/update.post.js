@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
   // Ngày dạy trống = ngày đầu / cuối của khóa
   const lecturers = await normalizeCourseLecturers(event, body.lecturers, keepNames, {
     start: toDateOnly(current.start_date), end: toDateOnly(current.end_date),
-  })
+  }, domain)
 
   // Cột rate của khóa theo Rate / giờ của giảng viên đầu tiên: chỉ đổi khi Rate của giảng viên đầu tiên đổi (nextCourseRate)
   const rate = nextCourseRate(courseLecturersOf(current), lecturers, current.rate)

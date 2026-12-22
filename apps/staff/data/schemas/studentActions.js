@@ -38,6 +38,11 @@ export const studentActionDefs = {
     icon: 'mdiSchoolOutline',
     modal: 'grades',
   },
+  print_documents: {
+    label: 'Print',
+    icon: 'mdiPrinterOutline',
+    modal: 'print', // hộp thoại PrintDocumentsModal.vue (các mẫu khai ở advisorPrintSchema.js)
+  },
   view_schedule: {
     label: 'View Schedule',
     icon: 'mdiCalendarClock',
@@ -110,7 +115,7 @@ export const menuStudentActions = {
     'send_schedule'
   ],
   // Student Advisor chưa có yêu cầu riêng: tạm cho xem điểm + lịch học (chỉ xem). Đổi ở đây khi có yêu cầu.
-  'student-advisor': ['view_grades', 'view_schedule'],
+  'student-advisor': ['view_grades', 'view_schedule', 'print_documents'],
 }
 
 // Action của một menu, dạng [{ key, label, icon, modal }] (key chưa khai trong defs thì bỏ qua).

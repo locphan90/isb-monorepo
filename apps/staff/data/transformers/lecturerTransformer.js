@@ -89,7 +89,7 @@ export const filterLecturerRows = (rows, search, status) => {
 // Lỗi từ API -> câu thông báo cho người dùng
 const ERROR_MESSAGES = {
   FORBIDDEN: 'You do not have permission to do this.',
-  EMAIL_DUPLICATED: 'A lecturer with this email already exists.',
+  EMAIL_DUPLICATED: 'A lecturer with this email already exists (possibly in another domain).',
   KEY_LOCKED: 'The email of an existing lecturer cannot be changed.',
   LECTURER_NOT_FOUND: 'This lecturer no longer exists or its status was already changed. Reload the page and try again.',
   INVALID_BODY: 'The data is not valid. Please check the form.',

@@ -37,7 +37,15 @@
     @converted="emit('converted')"
   />
 
-  <v-dialog :model-value="modelValue && type !== 'grades' && type !== 'editApplication' && type !== 'convertToStudent'" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
+  <!-- Print (Student Advisor): danh sách mẫu in PDF -->
+  <PrintDocumentsModal
+    :model-value="modelValue && type === 'print'"
+    :student="type === 'print' ? student : null"
+    :menu-key="menuKey"
+    @update:model-value="onDialogUpdate"
+  />
+
+  <v-dialog :model-value="modelValue && type !== 'print' && type !== 'grades' && type !== 'editApplication' && type !== 'convertToStudent'" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
     <v-card v-if="student">
       <v-card-title>{{ title }}</v-card-title>
       <v-card-text :class="{ 'scrollable-content': type === 'edit' }">

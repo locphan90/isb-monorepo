@@ -143,11 +143,13 @@ export const assertCourseInDomain = async (event, course, domains) => {
 }
 
 // Giảng viên đang hoạt động (tbl_lecturer): Map email(thường) -> tên. Chỉ lấy email + tên, không lấy phần hồ sơ còn lại.
-export const loadActiveLecturers = async (event) => {
-  const { data, error } = await useSupabaseAdmin(event)
+export const loadActiveLecturers = async (event, domain) => {
+  let query = useSupabaseAdmin(event)
     .from('tbl_lecturer')
     .select('email, full_name')
     .eq('i_status', STATUS.ACTIVE)
+  if (domain) query = query.eq('domain', domain) // Create / Edit Course: chỉ giảng viên của domain
+  const { data, error } = await query
   if (error) {
     console.error('[course-schedule] lecturer query failed:', error.message)
     throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
@@ -182,3 +184,14 @@ export const toCourseInfo = (row) => ({
     .filter((l) => l?.email)
     .map((l) => ({ email: String(l.email).trim().toLowerCase(), name: l.name || l.email, role: l.role || '' })),
 })
+
+// Giảng viên cho Course Schedule: người đang hoạt động của domain, cộng người đã có trong khóa / trong lịch của khóa
+// (để sửa buổi cũ không bị từ chối). Trả Map email(thường) -> tên.
+export const loadScheduleLecturers = async (event, domain, course, sessions) => {
+  const [all, inDomain] = await Promise.all([loadActiveLecturers(event), loadActiveLecturers(event, domain)])
+  const used = new Set([
+    ...course.lecturers.map((l) => l.email),
+    ...(sessions || []).map((s) => String(s.lecturerEmail || '').trim().toLowerCase()),
+  ])
+  return new Map([...all].filter(([email]) => inDomain.has(email) || used.has(email)))
+}
