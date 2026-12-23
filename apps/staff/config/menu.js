@@ -20,7 +20,8 @@ export const menuItems = [
     children: [
       { key: 'system-subjects', label: 'Required Subjects', icon: 'mdiBookMultiple', path: '/Setting/Subjects', },
       { key: 'academic-lecturer-profile', label: 'Lecturer Profile', icon: 'mdiAccountTie', path: '/Setting/Lecturer-Profile' },
-      { key: 'academic-rate', label: 'Rates', icon: 'mdiCashMultiple', path: '/Setting/Rate-Form' },
+      { key: 'academic-rate', label: 'Rates', icon: 'mdiCashMultiple', path: '/Setting/Rate-Form', domain: '!EAP' },
+      { key: 'academic-rate-eap', label: 'EAP-Rate', icon: 'mdiCashMultiple', path: '/Setting/EAP-Rate-Form', domain: 'EAP' },
       { key: 'academic-subject', label: 'Subjects', icon: 'mdiBookOpenPageVariant', path: '/Setting/Subject-Form' },
       { key: 'setting-corporate-rate', label: 'Corporate Rate', icon: 'mdiDomain', path: '/Setting/Corporate-Rate' },
       { key: 'setting-license-fee', label: 'License Fee', icon: 'mdiCertificate', path: '/Setting/License-Fee' },

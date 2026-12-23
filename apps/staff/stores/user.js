@@ -11,7 +11,8 @@ export const useUserStore = defineStore('user', () => {
   const savedDomain = useCookie('isb_domain', { readonly: true })
   // Đọc hồ sơ qua /api/me (server dùng service role). requestFetch chuyển tiếp cookie session khi render phía server.
   const requestFetch = useRequestFetch()
-  const { user: sessionUser, clear } = useUserSession()
+  const { user: sessionUser } = useUserSession()
+  const signOut = useSignOut()
 
   const user = ref({
     email: '',
@@ -84,9 +85,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function logout() {
-    await clear()
-    resetUser()
-    await navigateTo('/login')
+    await signOut() // xóa session + cookie rồi tải lại trang login
   }
 
   const hasRight = (right) => right === null || user.value.rights.includes(right)

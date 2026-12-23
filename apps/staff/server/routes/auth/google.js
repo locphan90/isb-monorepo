@@ -5,6 +5,8 @@ import { ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
 export default defineOAuthGoogleEventHandler({
   config: {
     scope: ['email', 'profile'],
+    // Luôn hiện màn hình chọn tài khoản: sau khi đăng xuất không tự vào lại bằng tài khoản cũ
+    authorizationParams: { prompt: 'select_account' },
   },
   async onSuccess(event, { user }) {
     const cleanEmail = user.email?.trim()

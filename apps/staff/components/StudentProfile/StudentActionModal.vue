@@ -4,20 +4,18 @@
   Modal DÙNG CHUNG cho mọi action trong data/schemas/studentActions.js — mở ra
   đúng nội dung theo `type` (khớp field `modal` của từng action).
 
-  - `grades`: mở khung báo cáo dùng chung (ReportViewer, báo cáo `student-grades`: bảng điểm của sinh viên từ tbl_grade,
-    xem trên web và xuất PDF, giống nút Grades ở Create Course). Không dùng khung dialog nhỏ bên dưới.
-  - Các type còn lại (schedule/payment/sendSchedule) vẫn là KHUNG (TODO) — nối dữ
+  - `grades`: mở StudentGradesModal (bảng điểm xem nhanh trên màn hình).
+  - Các type còn lại (payment/sendSchedule) vẫn là KHUNG (TODO) — nối dữ
   liệu thật khi có bảng tương ứng. Thêm action mới: 1 dòng trong studentActionDefs + gán cho menu
   trong menuStudentActions (data/schemas/studentActions.js), rồi thêm 1 nhánh v-else-if bên dưới
   và 1 dòng trong TITLES.
 -->
 <template>
-  <!-- View Grades: khung báo cáo toàn màn hình. Quyền kiểm theo menu đang bấm + nút view_grades (server). -->
-  <ReportViewer
+  <!-- View Grades: khung bảng điểm, mở là xem ngay -->
+  <StudentGradesModal
     :model-value="modelValue && type === 'grades'"
-    report-key="student-grades"
-    :params="{ mssv: student?.mssv, menu_key: menuKey }"
-    :title="`Grades — ${student?.obj_json?.objProfile?.FullName || ''} (${student?.mssv || ''})`"
+    :student="type === 'grades' ? student : null"
+    :menu-key="menuKey"
     @update:model-value="onDialogUpdate"
   />
 
@@ -51,10 +49,7 @@
       <v-card-text :class="{ 'scrollable-content': type === 'edit' }">
         <p class="student-name">{{ student.obj_json?.objProfile?.FullName }} — {{ student.mssv }}</p>
 
-        <p v-if="type === 'schedule'">
-          TODO: connect real schedule data.
-        </p>
-        <p v-else-if="type === 'payment'">
+        <p v-if="type === 'payment'">
           TODO: connect real payment status data.
         </p>
         <p v-else-if="type === 'sendSchedule'">
@@ -89,7 +84,6 @@ const { updateStudent, retireStudent } = useStudentData()
 
 const TITLES = {
   grades: 'View Grades',
-  schedule: 'View Schedule',
   payment: 'Payment Status',
   sendSchedule: 'Send Schedule',
   edit: 'Edit Student',
