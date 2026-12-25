@@ -35,7 +35,7 @@ export const courseStudents = defineReport({
       where g.course_id = (:course_id)::bigint
         and coalesce(g.i_status, 1) = 1
     ) e
-    join public.tbl_student s on s.mssv = e.mssv and coalesce(s.i_status, 1) <> 0 and upper(btrim(s.domain)) = upper(btrim(:student_domain))
+    join public.tbl_student s on s.mssv = e.mssv and s.s_status <> 0 and upper(btrim(s.domain)) = upper(btrim(:student_domain))
     order by s.mssv
   `,
 

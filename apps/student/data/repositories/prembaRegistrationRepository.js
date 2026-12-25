@@ -32,13 +32,13 @@ const call = async (fn) => {
 }
 
 export const prembaRegistrationRepository = {
-  // -> { mssv, i_status, locked, profile }  (mssv / i_status = null khi chưa nộp form lần nào)
+  // -> { mssv, status, locked, profile }  (mssv / status = null khi chưa nộp form lần nào)
   async getMyRegistration() {
     const res = await call(() => $fetch('/api/premba/me'))
     return res.registration
   },
 
-  // profile: { [jsonKey]: 'chuỗi' } (data/transformers/prembaApplicant.js: formToApplicantPayload) -> { mssv, i_status, created }
+  // profile: { [jsonKey]: 'chuỗi' } (data/transformers/prembaApplicant.js: formToApplicantPayload) -> { mssv, status, created }
   async submit(profile) {
     const res = await call(() => $fetch('/api/premba/register', { method: 'POST', body: { profile } }))
     return res.result

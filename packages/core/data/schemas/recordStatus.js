@@ -1,4 +1,5 @@
-// Quy ước trạng thái bản ghi: cột `i_status` của MỌI bảng.
+// Quy ước trạng thái bản ghi: cột `i_status` của các bảng, TRỪ tbl_student (dùng cột `status`, xem
+// apps/staff/data/schemas/studentStatus.js).
 //   1 = đang dùng (active)      0 = đã hủy (xóa mềm / retire)
 // (Trước 2026-11-28 là ngược lại: 0 đang dùng, 1 đã xóa. Dữ liệu cũ đổi bằng apps/staff/sql/20261128_i_status_flip.sql.)
 // Bản ghi có i_status NULL (dữ liệu rất cũ chưa gán) vẫn được coi là đang dùng.

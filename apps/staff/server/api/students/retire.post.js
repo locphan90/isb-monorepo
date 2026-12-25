@@ -1,4 +1,4 @@
-// Xóa mềm sinh viên (i_status = 0). body: { menuKey, id }. Cần quyền menu và nút "Edit Student" (nút Delete nằm trong cửa sổ sửa).
+// Xóa mềm sinh viên (status = 0-DELETED). body: { menuKey, id }. Cần quyền menu và nút "Edit Student" (nút Delete nằm trong cửa sổ sửa).
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event)) || {}
   await requireStudentAccess(event, body.menuKey, STUDENT_EDIT_BUTTON)

@@ -26,7 +26,7 @@ export const resolveMime = (file) => {
 
 export const useStudentDocuments = () => {
   const snackbar = useSnackbarStore()
-  const { clear } = useUserSession()
+  const hardSignOut = useSignOut()
   const notify = (message, color = 'success') => snackbar.trigger({ message, color })
 
   const documents = ref({}) // { [docKey]: { Uploaded, FileName } }
@@ -43,8 +43,7 @@ export const useStudentDocuments = () => {
 
   const handleError = async (e) => {
     if (isUnauthorized(e)) {
-      await clear()
-      await navigateTo('/login')
+      await hardSignOut()
       return
     }
     notify(messageOf(e), 'error')

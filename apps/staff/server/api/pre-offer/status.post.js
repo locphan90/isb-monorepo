@@ -19,5 +19,5 @@ export default defineEventHandler(async (event) => {
   const row = await loadPreOfferRow(event, body.id, button)
   const { from, to } = PREMBA_TRANSITIONS[action]
   const res = await rpcOrThrow(event, 'set_student_status', { p_id: row.id, p_from: from, p_to: to })
-  return { ok: true, i_status: res?.i_status ?? to }
+  return { ok: true, status: res?.status ?? to }
 })

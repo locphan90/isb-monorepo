@@ -84,7 +84,7 @@ export const courseMoet = defineReport({
            else '' end                                                          as note
     from own
     join public.tbl_student s on s.mssv = own.mssv
-      and coalesce(s.i_status, 1) <> 0
+      and s.s_status <> 0
       and upper(btrim(coalesce(s.obj_json->'objProfile'->>'MOET', ''))) = '${MOET_PROGRAM_VALUE}'
       and upper(btrim(coalesce(s.domain, ''))) = upper(btrim(:student_domain))
     join public.tbl_course oc on oc.id = (:course_id)::bigint

@@ -7,7 +7,7 @@ import {
 
 export const useStudentSelfProfile = () => {
   const snackbar = useSnackbarStore()
-  const { clear } = useUserSession()
+  const hardSignOut = useSignOut()
   const notify = (message, color = 'success') => snackbar.trigger({ message, color })
 
   const loading = ref(false)
@@ -25,10 +25,7 @@ export const useStudentSelfProfile = () => {
   )
   const hasChanges = computed(() => Object.keys(changes.value).length > 0)
 
-  const signOut = async () => {
-    await clear()
-    await navigateTo('/login')
-  }
+  const signOut = () => hardSignOut()
 
   const load = async () => {
     loading.value = true

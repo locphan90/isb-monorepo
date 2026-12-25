@@ -4,6 +4,8 @@
 export default defineOAuthGoogleEventHandler({
   config: {
     scope: ['email', 'profile'],
+    // Luôn hiện màn hình chọn tài khoản: sau khi đăng xuất không tự vào lại bằng tài khoản cũ
+    authorizationParams: { prompt: 'select_account' },
   },
   async onSuccess(event, { user }) {
     const email = user.email?.trim()

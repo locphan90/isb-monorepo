@@ -11,13 +11,13 @@ export const requirePreOfferAccess = async (event, buttonKey = null) => {
   return await requireAdminAccess(event, PRE_OFFER_MENU_KEY, buttonKey)
 }
 
-// Bản ghi { id, mssv, i_status, domain, obj_json (đủ mọi nhóm) } — 404 nếu không có, 409 nếu không phải bản ghi PREMBA
+// Bản ghi { id, mssv, status, domain, obj_json (đủ mọi nhóm) } — 404 nếu không có, 409 nếu không phải bản ghi PREMBA
 // hoặc status hiện tại không cho phép action này.
 export const loadPreOfferRow = async (event, id, buttonKey) => {
   const row = await rpcOrThrow(event, 'get_student_by_id', { p_id: parseSubjectId(id) })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
   await assertStudentDomain(event, row)
-  if (!isPrembaStatus(row.i_status) || !preOfferActionAllowedForStatus(buttonKey, row.i_status)) {
+  if (!isPrembaStatus(row.status) || !preOfferActionAllowedForStatus(buttonKey, row.status)) {
     throw createError({ statusCode: 409, statusMessage: 'PRE_OFFER_STATUS_NOT_ALLOWED' })
   }
   return row

@@ -28,7 +28,7 @@
         <tr v-for="s in students" :key="s.id" class="row" @click="openDetail(s)">
           <td>{{ s.mssv }}</td>
           <td>{{ s.obj_json?.objProfile?.FullName }}</td>
-          <td v-if="showApplicationFilters">{{ statusLabel(s.i_status) }}</td>
+          <td v-if="showApplicationFilters">{{ statusLabel(s.status) }}</td>
           <td v-if="canField(menuKey, 'objProfile')">{{ s.obj_json?.objProfile?.Klass }}</td>
           <td v-for="g in booleanGroups" :key="g.key">{{ completedCount(s, g) }}</td>
           <td v-if="menuActions.length" class="actions-cell" @click.stop>
@@ -90,7 +90,7 @@
 import { studentProfileSchema } from '#core/data/schemas/studentProfileSchema.js'
 import { getStudentFieldValue } from '~/data/transformers/studentFields.js'
 import { getMenuStudentActions, getStudentActionsFor } from '~/data/schemas/studentActions.js'
-import { getMenuStatusScope, statusLabel, APPLICATION_STATUS_FILTER_OPTIONS, STUDENT_STATUS_RANGES } from '~/data/schemas/studentStatus.js'
+import { getMenuStatusScope, statusLabel, APPLICATION_STATUS_FILTER_OPTIONS, STATUS_GROUP } from '~/data/schemas/studentStatus.js'
 
 const props = defineProps({
   menuKey: { type: String, required: true },
@@ -106,11 +106,11 @@ const { fetchStudentList } = useStudentData()
 const { run: runApplicationAction } = useApplicationActions({ onChanged: () => load() })
 
 // Menu xem được application (phạm vi status của menu gồm 20-29): hiện cột Status + bộ lọc
-const showApplicationFilters = computed(() => getMenuStatusScope(props.menuKey)[1] >= STUDENT_STATUS_RANGES.application[0])
+const showApplicationFilters = computed(() => getMenuStatusScope(props.menuKey).includes(STATUS_GROUP.APPLICATION))
 const statusFilter = ref(null)
 
 // Action hiện ra cho từng dòng theo status của sinh viên đó
-const actionsFor = (student) => getStudentActionsFor(props.menuKey, student.i_status)
+const actionsFor = (student) => getStudentActionsFor(props.menuKey, student.status)
 const snackbar = useSnackbarStore()
 
 const search = ref('')

@@ -6,5 +6,5 @@ import { PRE_OFFER_BUTTONS, PRE_OFFER_GROUP_KEYS } from '~/data/schemas/preOffer
 export default defineEventHandler(async (event) => {
   await requirePreOfferAccess(event, PRE_OFFER_BUTTONS.EDIT)
   const row = await loadPreOfferRow(event, getQuery(event).id, PRE_OFFER_BUTTONS.EDIT)
-  return { id: row.id, mssv: row.mssv, i_status: row.i_status, obj_json: filterStudentJson(row.obj_json, PRE_OFFER_GROUP_KEYS) }
+  return { id: row.id, mssv: row.mssv, status: row.status, obj_json: filterStudentJson(row.obj_json, PRE_OFFER_GROUP_KEYS) }
 })

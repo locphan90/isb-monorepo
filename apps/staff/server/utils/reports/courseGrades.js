@@ -43,7 +43,7 @@ export const courseGrades = defineReport({
       coalesce(nullif(btrim(g.obj_json->>'Grade'), ''), '')      as grade,
       ''                                                         as note
     from public.tbl_grade g
-    left join public.tbl_student s on s.mssv = g.mssv and coalesce(s.i_status, 1) <> 0
+    left join public.tbl_student s on s.mssv = g.mssv and s.s_status <> 0
     cross join lateral (
       select
         case when btrim(g.obj_json->'objResult'->>'A1') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A1')::numeric end as a1,

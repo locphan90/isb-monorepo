@@ -139,7 +139,7 @@ async function handleSave() {
 
 async function handleDelete() {
   const name = props.student.obj_json?.objProfile?.FullName || props.student.mssv
-  if (!confirm(`Delete ${name}? This sets the record inactive (i_status = 0) — it will not be permanently removed.`)) {
+  if (!confirm(`Delete ${name}? This sets the record inactive (status 0-DELETED) — it will not be permanently removed.`)) {
     return
   }
 

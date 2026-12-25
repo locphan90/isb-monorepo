@@ -1,4 +1,4 @@
-// Tạo hồ sơ application (status 20 = Prospect). body: { mssv, objJson, domain }. Cần quyền menu Admission và nút Add Application
+// Tạo hồ sơ application (5-PROSPECT). body: { mssv, objJson, domain }. Cần quyền menu Admission và nút Add Application
 // (form Add Application thay form Add Student cũ của Registrar).
 // Domain xác nhận theo user (không tin trình duyệt); objJson chỉ giữ các trường có trong schema, đúng kiểu.
 import { STUDENT_GROUP_KEYS, sanitizeStudentPatch, isValidMssv } from '~/data/transformers/studentJson'

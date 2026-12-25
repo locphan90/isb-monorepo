@@ -47,14 +47,14 @@ export const normalizeStudentSiteUrl = (v) => {
 
 // ── Danh sách ──
 
-// Dòng của tbl_student (id, mssv, i_status, obj_json) -> dòng danh sách (chỉ các cột hiển thị, không lộ phần còn lại của obj_json).
+// Dòng của tbl_student (id, mssv, status, obj_json) -> dòng danh sách (chỉ các cột hiển thị, không lộ phần còn lại của obj_json).
 // Email = email cá nhân (Personalmail), giống form Add Application.
 export const preOfferRow = (r) => {
   const p = isObject(r?.obj_json?.objProfile) ? r.obj_json.objProfile : {}
   return {
     id: r.id,
     mssv: r.mssv,
-    i_status: r.i_status,
+    status: r.status,
     FullName: text(p.FullName),
     DOB: text(p.DOB),
     Gender: text(p.Gender),

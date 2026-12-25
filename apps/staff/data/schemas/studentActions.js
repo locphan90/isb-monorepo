@@ -19,13 +19,12 @@
 //   - Menu không có tên ở menuStudentActions thì không hiện icon nào.
 //   - Server cũng kiểm tra bảng này: action không thuộc menu thì bị từ chối kể cả khi user có quyền nút.
 //   - Chỉ khai menu có `studentList: true` trong config/menu.js.
-//   - `statuses` (tùy chọn): action chỉ hiện với sinh viên có status thuộc danh sách này (xem studentStatus.js). Không khai = mọi status.
+//   - `statuses` (tùy chọn): action chỉ hiện với sinh viên có status thuộc danh sách này (xem studentStatus.js). `groups`: lọc theo số nhóm. Không khai cả hai = mọi status.
 //   - `run` (tùy chọn): action chạy thẳng (không mở modal) — tên hàm xử lý nằm ở composables/useApplicationActions.js.
 
-import { statusSpan, STUDENT_STATUS_RANGES, APPLICATION_STATUS } from './studentStatus.js'
+import { statusGroup, STATUS_GROUP, STUDENT_GROUPS, APPLICATION_STATUS } from './studentStatus.js'
 
-const APPLICATION = statusSpan(STUDENT_STATUS_RANGES.application)
-const NOT_APPLICATION = [...statusSpan(STUDENT_STATUS_RANGES.current), ...statusSpan(STUDENT_STATUS_RANGES.former)]
+const APPLICATION = [STATUS_GROUP.APPLICATION]
 
 export const studentActionDefs = {
   edit_student: {
@@ -52,27 +51,27 @@ export const studentActionDefs = {
     label: 'Send Schedule',
     icon: 'mdiEmailFastOutline',
     modal: 'sendSchedule',
-    statuses: NOT_APPLICATION, // chỉ cho sinh viên thật, không cho hồ sơ application
+    groups: STUDENT_GROUPS, // chỉ cho sinh viên thật, không cho hồ sơ application
   },
 
-  // ── Action của hồ sơ application (menu Admission, chỉ hiện với status 20-29) ──
+  // ── Action của hồ sơ application (menu Admission, chỉ hiện với nhóm 5) ──
   application_drive: {
     label: 'Google Drive',
     icon: 'mdiGoogleDrive',
     run: 'drive', // mở thẳng folder Drive của application (tạo nếu chưa có)
-    statuses: APPLICATION,
+    groups: APPLICATION,
   },
   print_feedback: {
     label: 'Print Application Feedback',
     icon: 'mdiFileDocumentOutline',
     run: 'feedback', // tải file Excel theo mẫu Feedback_Application.xlsx
-    statuses: APPLICATION,
+    groups: APPLICATION,
   },
   edit_application: {
     label: 'Edit Application',
     icon: 'mdiPencilBoxOutline',
     modal: 'editApplication',
-    statuses: APPLICATION,
+    groups: APPLICATION,
   },
   print_offer: {
     label: 'Print Offer',
@@ -83,7 +82,7 @@ export const studentActionDefs = {
   convert_to_student: {
     label: 'Convert to Student',
     icon: 'mdiAccountSchoolOutline',
-    modal: 'convertToStudent', // hỏi MSSV + Class, rồi: MSSV mới, Class, ApplicationID cũ lưu vào obj_json, status -> 1
+    modal: 'convertToStudent', // hỏi MSSV + Class, rồi: MSSV mới, Class, ApplicationID cũ lưu vào obj_json, status -> 1-CURRENT
     statuses: [APPLICATION_STATUS.OFFERED],
   },
   back_to_prospect: {
@@ -126,8 +125,9 @@ export function menuHasStudentAction(menuKey, actionKey) {
 
 // Action có hiện với sinh viên ở status này không (action không khai `statuses` = hiện với mọi status).
 export function isActionAvailableForStatus(action, status) {
-  if (!action?.statuses) return true
-  return action.statuses.includes(Number(status))
+  if (action?.groups && !action.groups.includes(statusGroup(status))) return false
+  if (action?.statuses && !action.statuses.includes(status)) return false
+  return true
 }
 
 // Action của menu, đã lọc theo status của sinh viên: dùng ở danh sách và trang chi tiết.

@@ -8,7 +8,7 @@ import { isUnauthorized } from '#core/data/transformers/studentSelfEdit'
 
 export const useStudentCalendar = () => {
   const snackbar = useSnackbarStore()
-  const { clear } = useUserSession()
+  const hardSignOut = useSignOut()
 
   const today = todayVN()
   const view = ref(DEFAULT_VIEW)
@@ -32,8 +32,7 @@ export const useStudentCalendar = () => {
     } catch (e) {
       if (id !== requestId) return
       if (isUnauthorized(e)) {
-        await clear()
-        await navigateTo('/login')
+        await hardSignOut()
         return
       }
       snackbar.trigger({ message: enrollmentErrorMessage(e), color: 'error' })

@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const file = await buildOfferWorkbook(model, await loadApplicationTemplate('offer'))
 
   // Đổi status SAU khi dựng file thành công (lỗi dựng file thì hồ sơ vẫn là Prospect)
-  if (OFFER_SETS_STATUS && row.i_status === APPLICATION_STATUS.PROSPECT) {
+  if (OFFER_SETS_STATUS && row.status === APPLICATION_STATUS.PROSPECT) {
     const { from, to } = APPLICATION_TRANSITIONS.offered
     try {
       await rpcOrThrow(event, 'set_student_status', { p_id: row.id, p_from: from, p_to: to })

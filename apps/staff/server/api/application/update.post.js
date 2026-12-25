@@ -1,4 +1,4 @@
-// Sửa hồ sơ application. body: { id, objJson }. Cần quyền menu Admission + nút edit_application; chỉ status 20-29.
+// Sửa hồ sơ application. body: { id, objJson }. Cần quyền menu Admission + nút edit_application; chỉ nhóm 5.
 // Chỉ ghi các nhóm của form Add / Edit Application; ApplicationID (MSSV) và status không đổi ở đây.
 import { sanitizeStudentPatch } from '~/data/transformers/studentJson'
 import { APPLICATION_BUTTONS, APPLICATION_GROUP_KEYS } from '~/data/schemas/applicationForm'

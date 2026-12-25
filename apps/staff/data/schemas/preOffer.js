@@ -1,11 +1,11 @@
-// Khai báo Pre-Offer Manager (Admission > Pre-Offer Manager): danh sách bản ghi PREMBA (tbl_student, status 30-39).
+// Khai báo Pre-Offer Manager (Admission > Pre-Offer Manager): danh sách bản ghi PREMBA (tbl_student, nhóm 6-).
 // Chỉ khai báo, không có logic — hàm xử lý ở data/transformers/preOffer.js. Dùng cả ở trình duyệt lẫn server nên không import Vue / Nuxt.
 //
 // Dữ liệu: PreID = MSSV của tbl_student (lấy từ lúc import). Thông tin còn lại nằm trong obj_json theo nhóm / trường của
 // studentProfileSchema (packages/core/data/schemas/studentProfileSchema.js).
-// Status: 30 Prospect, 31 Accepted, 32 On Board, 33 Rejected (data/schemas/studentStatus.js: PREMBA_STATUS).
+// Status: 6-PROSPECT, 6-ACCEPTED, 6-ON_BOARD, 6-REJECTED (data/schemas/studentStatus.js: PREMBA_STATUS).
 
-import { PREMBA_STATUS, STUDENT_STATUS_RANGES, statusSpan } from './studentStatus.js'
+import { PREMBA_STATUS, statusGroup, STATUS_GROUP } from './studentStatus.js'
 
 // Khớp key trong config/menu.js. ĐỔI key = mất quyền menu / nút đã cấp.
 export const PRE_OFFER_MENU_KEY = 'admission-pre-offer'
@@ -21,15 +21,13 @@ export const PRE_OFFER_BUTTONS = {
   SEND_LINK: 'pre_offer_send_link',
 }
 
-const ALL_PREMBA = statusSpan(STUDENT_STATUS_RANGES.premba)
-
 // Action trên từng dòng, theo thứ tự icon hiện ra.
 //   run     : tên hàm xử lý (composables/usePreOfferActions.js; 'edit' do trang mở form Edit)
-//   statuses: action chỉ hiện với bản ghi có status thuộc danh sách này
+//   statuses / groups: action chỉ hiện với bản ghi có status (giá trị / số nhóm) thuộc danh sách này
 //   status  : tên chuyển status trong PREMBA_TRANSITIONS (studentStatus.js), nếu action đổi status
 export const preOfferActions = [
-  { key: PRE_OFFER_BUTTONS.DRIVE, label: 'Google Drive', icon: 'mdiGoogleDrive', run: 'drive', statuses: ALL_PREMBA },
-  { key: PRE_OFFER_BUTTONS.EDIT, label: 'Edit', icon: 'mdiPencilBoxOutline', run: 'edit', statuses: ALL_PREMBA },
+  { key: PRE_OFFER_BUTTONS.DRIVE, label: 'Google Drive', icon: 'mdiGoogleDrive', run: 'drive', groups: [STATUS_GROUP.PREMBA] },
+  { key: PRE_OFFER_BUTTONS.EDIT, label: 'Edit', icon: 'mdiPencilBoxOutline', run: 'edit', groups: [STATUS_GROUP.PREMBA] },
   { key: PRE_OFFER_BUTTONS.REJECT, label: 'Reject', icon: 'mdiAccountCancelOutline', run: 'reject', transition: 'reject', statuses: [PREMBA_STATUS.PROSPECT, PREMBA_STATUS.ACCEPTED] },
   { key: PRE_OFFER_BUTTONS.ACCEPT, label: 'Accept', icon: 'mdiCheckCircleOutline', run: 'accept', transition: 'accept', statuses: [PREMBA_STATUS.PROSPECT] },
   { key: PRE_OFFER_BUTTONS.ON_BOARD, label: 'On Board', icon: 'mdiAccountArrowRightOutline', run: 'onBoard', transition: 'on_board', statuses: [PREMBA_STATUS.ACCEPTED] },
@@ -46,10 +44,12 @@ export const PREMBA_REGISTER_PATH = '/premba-register'
 export const PRE_OFFER_INVITE_EMAIL_MAX = 200
 // Số email tối đa mỗi lần bấm Send (nhập nhiều email, ngăn cách bằng ;)
 export const PRE_OFFER_INVITE_BATCH_MAX = 20
+const matchesStatus = (a, status) =>
+  !!a && (a.statuses ? a.statuses.includes(status) : a.groups.includes(statusGroup(status)))
 // Action hiện ra với bản ghi ở status này (giao diện ẩn nút, server kiểm tra lại)
-export const getPreOfferActionsFor = (status) => preOfferActions.filter((a) => a.statuses.includes(Number(status)))
+export const getPreOfferActionsFor = (status) => preOfferActions.filter((a) => matchesStatus(a, status))
 
-export const preOfferActionAllowedForStatus = (key, status) => !!getPreOfferAction(key)?.statuses.includes(Number(status))
+export const preOfferActionAllowedForStatus = (key, status) => matchesStatus(getPreOfferAction(key), status)
 
 // Các cột của danh sách (Status hiện sau ID No / PRG theo thứ tự yêu cầu: PreID ... PRG, rồi Status, rồi Action)
 export const PRE_OFFER_COLUMNS = [

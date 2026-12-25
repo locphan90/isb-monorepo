@@ -1,7 +1,7 @@
 <!--
   components/Admission/PreOfferTable.vue
 
-  Danh sách Pre-Offer Manager (Admission > Pre-Offer Manager): bản ghi PREMBA (tbl_student, status 30-39).
+  Danh sách Pre-Offer Manager (Admission > Pre-Offer Manager): bản ghi PREMBA (tbl_student, nhóm 6-).
     - Cột: PreID (= MSSV), Full Name, DOB, Gender, Phone No, Email, ID No, PRG, Status, Action (khai ở data/schemas/preOffer.js).
     - Filter Status: Prospect / Accepted / On Board (để trống = tất cả, kể cả Rejected).
     - Action: Google Drive (từ GDoc), Edit, Reject, Accept, On Board — mỗi action tự ẩn theo status của dòng và theo quyền nút.
@@ -54,7 +54,7 @@
         <tbody>
           <tr v-for="r in rows" :key="r.id">
             <td v-for="c in PRE_OFFER_COLUMNS" :key="c.key">{{ r[c.key] }}</td>
-            <td>{{ statusLabel(r.i_status) }}</td>
+            <td>{{ statusLabel(r.status) }}</td>
             <td class="actions-cell">
               <!-- Rê chuột vào icon hiện tên action. Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng) -->
               <v-tooltip v-for="a in actionsFor(r)" :key="a.key" :text="a.label" location="top">
@@ -122,7 +122,7 @@ const rangeStart = computed(() => (totalCount.value === 0 ? 0 : (page.value - 1)
 const rangeEnd = computed(() => Math.min(page.value * pageSize.value, totalCount.value))
 
 // Action hiện ra cho từng dòng theo status của bản ghi đó
-const actionsFor = (row) => getPreOfferActionsFor(row.i_status)
+const actionsFor = (row) => getPreOfferActionsFor(row.status)
 
 async function load() {
   loading.value = true

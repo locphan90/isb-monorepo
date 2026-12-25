@@ -1,6 +1,9 @@
 // Hàm THUẦN: chuẩn hóa dòng Excel EAP thành { mssv, obj } đúng nhóm/trường của studentProfileSchema.
 // Dữ liệu không có trường chính thức, hoặc không đọc được, nằm riêng trong obj.ImportExtra.
-import { EAP_IMPORT_EXTRA_KEY } from '../schemas/eapStudentImport.js'
+import { EAP_IMPORT_EXTRA_KEY, EAP_STATUS } from '../schemas/eapStudentImport.js'
+
+// Status khi file để trống cột Status
+const NO_STATUS = '0-DELETED'
 import { isValidMssv } from './studentJson.js'
 
 const PLACEHOLDERS = new Set(['', '#n/a', '#value!', '#ref!', '#name?', '-none-', 'không có', 'khong co', '0000000000', '30/12/1899'])
@@ -87,19 +90,53 @@ export const toSubBands = (v) => {
 
 const put = (obj, key, value) => { if (value !== '' && value !== undefined && value !== null) obj[key] = value }
 
-// row = { mssv, lastName, ... } (khóa theo EAP_COLUMNS), today = 'YYYY-MM-DD'
+// Cột Placement Test Details chứa nhiều lần thi: 'iPT-31/08/2024: A:Yes - L:22 S:20 R:43 W:34 Score:30 - Result: 50 iPT-...'
+const ATTEMPT_HEAD = /(Aptis ESOL|Offline PT|VEPT|iPT|PT)-(\d{1,2}\/\d{1,2}\/\d{4}):/gi
+export const toPlacementAttempts = (v, maxYear) => {
+  const s = text(v) && String(v).replace(/\s+/g, ' ')
+  if (!s) return []
+  const heads = [...s.matchAll(ATTEMPT_HEAD)]
+  return heads.map((h, i) => {
+    const body = s.slice(h.index + h[0].length, heads[i + 1]?.index ?? s.length)
+    const num = (label) => {
+      const m = body.match(new RegExp(`\\b${label}:\\s*(\\d+(?:\\.\\d+)?)`))
+      return m && Number(m[1]) <= 1000 ? Number(m[1]) : undefined
+    }
+    const a = {}
+    put(a, 'EnglishTest', TESTS[h[1].toLowerCase()] ?? h[1])
+    put(a, 'EnglishLevel', num('Score') === undefined ? '' : String(num('Score')))
+    put(a, 'EngTestDate', toDate(h[2], 2000, maxYear))
+    for (const k of ['L', 'R', 'W', 'S']) put(a, `SubBand${k}`, num(k))
+    put(a, 'Result', body.match(/Result:\s*(\d+\+?)/)?.[1] ?? '')
+    return a
+  }).filter((a) => a.EnglishLevel || a.SubBandL !== undefined) // bỏ lượt đăng ký chưa có điểm
+}
+
+// Khóa nhận biết một lần thi: loại chứng chỉ + ngày (không có ngày thì dùng điểm)
+const attemptKey = (a) => `${a.EnglishTest}|${a.EngTestDate || a.EnglishLevel || ''}`
+// Bỏ lượt trùng hệt, xếp theo ngày (cũ -> mới)
+const sortAttempts = (list) => [...new Map(list.map((a) => [`${attemptKey(a)}|${a.EnglishLevel || ''}`, a])).values()]
+  .sort((a, b) => String(a.EngTestDate || '').localeCompare(String(b.EngTestDate || '')))
+
+// History chỉ chứa các lần thi KHÁC điểm hiện tại (điểm hiện tại đã nằm ngay trong objEng)
+const toHistory = (attempts, current) => sortAttempts(attempts.filter((a) => a?.EnglishTest
+  && !(attemptKey(a) === attemptKey(current) && a.EnglishLevel === current.EnglishLevel)))
+
+// row = { mssv, fullName, ... } (khóa theo EAP_COLUMNS), today = 'YYYY-MM-DD'
+// -> { mssv, status (null = Status không hiểu được), obj }
 export const toEapStudent = (row, today) => {
   const year = Number(today.slice(0, 4))
   const profile = {}
-  const eng = {}
   const extra = {}
 
-  const name = text(row.fullName) || [text(row.lastName), text(row.firstName)].filter(Boolean).join(' ')
-  put(profile, 'FullName', name)
+  put(profile, 'FullName', text(row.fullName))
   put(profile, 'PRG', text(row.program))
   const sex = text(row.sex).toLowerCase()
   put(profile, 'Gender', sex === 'male' ? 'Male' : sex === 'female' ? 'Female' : '')
 
+  const intake = toDate(row.intake, 2000, year + 2)
+  put(profile, 'EntryDate', intake)
+  if (!intake) put(extra, 'EntryDateRaw', text(row.intake))
   const dob = toDate(row.dob, 1950, year - 12)
   put(profile, 'DOB', dob)
   if (!dob) put(extra, 'DOBRaw', text(row.dob))
@@ -107,13 +144,9 @@ export const toEapStudent = (row, today) => {
   const id = toIdNo(row.idNo)
   put(profile, 'IDNo', id.value)
   put(extra, 'IDNoRaw', id.raw)
-
   const phone = toPhone(row.phone)
   put(profile, 'PhoneNo', phone.value)
   put(extra, 'PhoneRaw', phone.raw)
-  const parent = toPhone(row.parentPhone)
-  put(profile, 'EmergencyCtc', parent.value)
-  put(extra, 'ParentPhoneRaw', parent.raw)
 
   const school = toEmail(row.schoolMail)
   put(profile, 'SchoolMail', school.value)
@@ -121,38 +154,97 @@ export const toEapStudent = (row, today) => {
   const personal = toEmail(row.privateMail)
   put(profile, 'Personalmail', personal.value)
   put(extra, 'PersonalmailRaw', personal.raw)
+
+  // Liên hệ phụ huynh: nối SĐT và email vào EmergencyCtc
+  const parentPhone = toPhone(row.parentPhone)
   const parentMail = toEmail(row.parentMail)
-  put(extra, 'ParentEmail', parentMail.value)
+  put(profile, 'EmergencyCtc', [parentPhone.value, parentMail.value].filter(Boolean).join('; '))
+  put(extra, 'ParentPhoneRaw', parentPhone.raw)
   put(extra, 'ParentEmailRaw', parentMail.raw)
 
-  put(profile, 'GradFrom', text(row.schoolName))
-  put(extra, 'HighSchoolRaw', text(row.schoolRaw))
-  put(extra, 'HighSchoolProvince', text(row.schoolProvince))
+  // 'HCM - Quận 3 - THPT Marie Curie' -> tên trường là đoạn cuối
+  const highSchool = text(row.schoolRaw)
+  put(profile, 'GradFrom', highSchool.split(' - ').pop())
+  put(extra, 'HighSchoolRaw', highSchool)
+
   put(extra, 'PlaceOfBirth', text(row.birthPlace))
+  put(extra, 'Cohort', text(row.cohort))
   put(extra, 'AcademicScoreType', text(row.scoreType))
   put(extra, 'AcademicScore', text(row.score))
+  put(extra, 'HBUEH', text(row.hbUeh))
+  put(extra, 'AdmissionSource', text(row.source))
+  put(extra, 'TuitionBy', text(row.tuition))
+  put(extra, 'Offer', text(row.offer))
 
+  // Lần 1: cột English Test Date / Overall Score / Details
+  const first = {}
   const testDate = toDate(row.testDate, 2000, year + 1)
-  put(eng, 'EngTestDate', testDate)
   if (!testDate) put(extra, 'EngTestDateRaw', text(row.testDate))
   const overall = toEnglish(row.testScore)
-  put(eng, 'EnglishTest', overall.test)
-  put(eng, 'EnglishLevel', overall.level)
   put(extra, 'EnglishScoreRaw', overall.raw)
   const detail = toSubBands(row.testDetails)
-  Object.assign(eng, detail.bands)
   put(extra, 'EnglishDetailsRaw', detail.raw)
+  if (overall.test) Object.assign(first, { EnglishTest: overall.test, EnglishLevel: overall.level }, testDate ? { EngTestDate: testDate } : {}, detail.bands)
+
+  // Placement Test: cột Score / Date là điểm hiện tại; cột Details chứa mọi lần thi
+  const attempts = toPlacementAttempts(row.placementDetails, year + 1)
+  let placement = null
+  const score = toEnglish(row.placementScore)
+  const date = toDate(row.placementDate, 2000, year + 1)
+  if (score.test) {
+    const same = (a) => Number(a.EnglishLevel) === Number(score.level)
+    const match = attempts.find((a) => a.EngTestDate === date && same(a))
+      ?? attempts.find((a) => a.EngTestDate === date) ?? attempts.find(same)
+    placement = { EnglishTest: score.test, EnglishLevel: score.level }
+    put(placement, 'EngTestDate', date || match?.EngTestDate)
+    for (const k of ['SubBandL', 'SubBandR', 'SubBandW', 'SubBandS', 'Result']) put(placement, k, match?.[k])
+    // lượt trong Details trùng với điểm hiện tại chỉ giữ một bản
+    const at = match ? attempts.indexOf(match) : -1
+    if (at >= 0) attempts.splice(at, 1)
+  } else put(extra, 'PlacementScoreRaw', score.raw)
+  if (!date) put(extra, 'PlacementDateRaw', text(row.placementDate))
+  if (!attempts.length && !placement) put(extra, 'PlacementDetailsRaw', text(row.placementDetails))
+
+  const current = placement ?? (first.EnglishTest ? first : sortAttempts(attempts.filter((a) => a.EnglishTest)).at(-1))
+
+  const statusText = text(row.status).toLowerCase()
+  const status = statusText ? EAP_STATUS[statusText] ?? null : NO_STATUS
 
   const obj = { objProfile: profile }
-  if (Object.keys(eng).length) obj.objEng = eng
+  if (current) {
+    const { Result, ...flat } = current
+    obj.objEng = { ...flat, History: toHistory([first, ...attempts], current) }
+  }
   if (Object.keys(extra).length) obj[EAP_IMPORT_EXTRA_KEY] = extra
-  return { mssv: text(row.mssv), obj }
+  return { mssv: text(row.mssv), status, obj }
 }
 
 const nameKey = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase()
 
+// Gộp các dòng cùng MSSV: ô có giá trị ở dòng dưới ghi đè; lịch sử thi được cộng lại
+const mergeRows = (list) => {
+  const obj = {}
+  let status = NO_STATUS
+  const history = []
+  for (const s of list) {
+    if (s.status !== NO_STATUS) status = s.status
+    for (const [group, values] of Object.entries(s.obj)) {
+      if (group === 'objEng') {
+        const { History, ...flat } = values
+        // điểm hiện tại của dòng trên trở thành một lần thi cũ
+        history.push(...History, ...(obj.objEng ? [obj.objEng] : []))
+        obj.objEng = flat
+      } else obj[group] = { ...obj[group], ...values }
+    }
+  }
+  if (obj.objEng) obj.objEng.History = toHistory(history, obj.objEng)
+  // NoStatus đánh dấu "lưu 0-DELETED vì file để trống", để lần import sau còn cập nhật được (khác với sinh viên bị xóa)
+  if (status === NO_STATUS) obj[EAP_IMPORT_EXTRA_KEY] = { ...obj[EAP_IMPORT_EXTRA_KEY], NoStatus: '1' }
+  return { status, obj }
+}
+
 // Cả file -> { students, skipped: [{ row, mssv, reason }], merged }. rows: [{ row, ...cột }]
-// MSSV lặp lại trong file: gộp, ô có giá trị ở dòng dưới ghi đè dòng trên. Khác họ tên -> bỏ qua MSSV đó.
+// MSSV lặp lại trong file: gộp. Khác họ tên -> bỏ qua MSSV đó.
 export const buildEapStudents = (rows, today) => {
   const byMssv = new Map()
   const skipped = []
@@ -160,7 +252,8 @@ export const buildEapStudents = (rows, today) => {
     const s = toEapStudent(r, today)
     const fail = !s.mssv ? 'Missing MSSV.'
       : !isValidMssv(s.mssv) ? 'Invalid MSSV.'
-        : !s.obj.objProfile.FullName ? 'Missing name.' : ''
+        : !s.obj.objProfile.FullName ? 'Missing name.'
+          : s.status === null ? `Unknown status "${String(r.status).trim()}".` : ''
     if (fail) { skipped.push({ row: r.row, mssv: s.mssv, reason: fail }); continue }
     if (!byMssv.has(s.mssv)) byMssv.set(s.mssv, [])
     byMssv.get(s.mssv).push({ ...s, row: r.row })
@@ -173,10 +266,8 @@ export const buildEapStudents = (rows, today) => {
       for (const s of list) skipped.push({ row: s.row, mssv, reason: `Same MSSV with different names (rows ${list.map((x) => x.row).join(', ')}).` })
       continue
     }
-    const obj = {}
-    for (const s of list) for (const [group, values] of Object.entries(s.obj)) obj[group] = { ...obj[group], ...values }
     merged += list.length - 1
-    students.push({ mssv, obj })
+    students.push({ mssv, ...mergeRows(list) })
   }
   skipped.sort((a, b) => a.row - b.row)
   return { students, skipped, merged }

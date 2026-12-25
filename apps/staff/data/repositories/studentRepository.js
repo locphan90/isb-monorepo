@@ -34,8 +34,8 @@ const call = async (fn) => {
   }
 }
 
-// { data: [{ id, mssv, i_status, obj_json }], count } — obj_json chỉ gồm các nhóm trường phòng ban được xem
-// statuses: mảng status cần lấy (rỗng = mọi status trong phạm vi của menu); applicationsOnly: chỉ hồ sơ application (status 20-29)
+// { data: [{ id, mssv, status, obj_json }], count } — obj_json chỉ gồm các nhóm trường phòng ban được xem
+// statuses: mảng status cần lấy (rỗng = mọi status trong phạm vi của menu); applicationsOnly: chỉ hồ sơ application (nhóm 5)
 export async function fetchStudentList({ search = '', page = 1, pageSize = 20, menuKey, statuses = [], applicationsOnly = false } = {}) {
   const query = { menuKey, search, page, pageSize }
   if (statuses.length) query.statuses = statuses.join(',')
@@ -44,7 +44,7 @@ export async function fetchStudentList({ search = '', page = 1, pageSize = 20, m
   return { data: res.data ?? [], count: res.count ?? 0 }
 }
 
-// { id, mssv, obj_json, i_status } hoặc null nếu không có sinh viên này
+// { id, mssv, obj_json, status } hoặc null nếu không có sinh viên này
 export async function fetchStudentByMssv(mssv, menuKey) {
   try {
     return await $fetch(`/api/students/${encodeURIComponent(mssv)}`, { query: { menuKey } })
@@ -65,14 +65,14 @@ export async function updateStudent(id, objJson, menuKey) {
   await call(() => $fetch('/api/students/update', { method: 'POST', body: { menuKey, id, objJson } }))
 }
 
-// Xóa sinh viên - cập nhật i_status = 0 (retire)
+// Xóa sinh viên - cập nhật status = 0-DELETED (retire)
 export async function retireStudent(id, menuKey) {
   await call(() => $fetch('/api/students/retire', { method: 'POST', body: { menuKey, id } }))
 }
 
 // ── Hồ sơ application (menu Admission) — mọi hàm nhận id của bản ghi tbl_student ──
 
-// Hồ sơ đầy đủ mọi trường cho form Edit Application -> { id, mssv, i_status, obj_json }
+// Hồ sơ đầy đủ mọi trường cho form Edit Application -> { id, mssv, status, obj_json }
 export async function fetchApplication(id) {
   return await call(() => $fetch('/api/application/detail', { query: { id } }))
 }
@@ -84,7 +84,7 @@ export async function updateApplication(id, objJson) {
 // action = 'reject' | 'back_to_prospect' -> status mới
 export async function changeApplicationStatus(id, action) {
   const res = await call(() => $fetch('/api/application/status', { method: 'POST', body: { id, action } }))
-  return res.i_status
+  return res.status
 }
 
 // Tạo / tìm folder Drive của application -> { studentFolderId, folderUrl }
@@ -100,7 +100,7 @@ export async function downloadApplicationFile(kind, id) {
   return { blob: res._data, fileName }
 }
 
-// Offered -> sinh viên chính thức: đổi ApplicationID thành MSSV thật, ghi Class, lưu ApplicationID cũ vào obj_json -> { id, mssv, i_status }
+// Offered -> sinh viên chính thức: đổi ApplicationID thành MSSV thật, ghi Class, lưu ApplicationID cũ vào obj_json -> { id, mssv, status }
 export async function convertApplicationToStudent(id, mssv, klass) {
   return await call(() => $fetch('/api/application/convert', { method: 'POST', body: { id, mssv, klass } }))
 }

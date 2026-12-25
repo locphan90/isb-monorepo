@@ -19,7 +19,7 @@
         <div>
           <h2>{{ student.obj_json?.objProfile?.FullName }}</h2>
           <span class="mssv-badge">{{ student.mssv }}</span>
-          <span v-if="isApplicationStatus(student.i_status)" class="mssv-badge status-badge">{{ statusLabel(student.i_status) }}</span>
+          <span v-if="isApplicationStatus(student.status)" class="mssv-badge status-badge">{{ statusLabel(student.status) }}</span>
         </div>
         <div class="header-actions">
           <PermBtn
@@ -87,7 +87,7 @@ const props = defineProps({
 })
 
 // Bộ action riêng của menu này (khai ở data/schemas/studentActions.js)
-const menuActions = computed(() => getStudentActionsFor(props.menuKey, student.value?.i_status))
+const menuActions = computed(() => getStudentActionsFor(props.menuKey, student.value?.status))
 
 const route = useRoute()
 const { canField } = usePermission()

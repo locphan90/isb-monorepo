@@ -6,7 +6,7 @@ import {
 
 export const usePrembaRegistration = () => {
   const snackbar = useSnackbarStore()
-  const { clear } = useUserSession()
+  const hardSignOut = useSignOut()
   const notify = (message, color = 'success') => snackbar.trigger({ message, color })
 
   const loading = ref(false)
@@ -22,10 +22,7 @@ export const usePrembaRegistration = () => {
   const registered = computed(() => !!mssv.value)
   const dirty = computed(() => JSON.stringify(form) !== original.value)
 
-  const signOut = async () => {
-    await clear()
-    await navigateTo('/login')
-  }
+  const signOut = () => hardSignOut()
 
   const applyForm = (profile) => {
     Object.assign(form, applicantToForm(profile))

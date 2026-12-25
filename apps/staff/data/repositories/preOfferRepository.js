@@ -31,7 +31,7 @@ const call = async (fn) => {
   }
 }
 
-// { data: [{ id, mssv, i_status, FullName, DOB, Gender, PhoneNo, Email, IDNo, PRG }], count }
+// { data: [{ id, mssv, status, FullName, DOB, Gender, PhoneNo, Email, IDNo, PRG }], count }
 // statuses: mảng status cần lấy (rỗng = mọi status PREMBA)
 export async function fetchPreOfferList({ search = '', page = 1, pageSize = 20, statuses = [] } = {}) {
   const query = { search, page, pageSize }
@@ -40,7 +40,7 @@ export async function fetchPreOfferList({ search = '', page = 1, pageSize = 20, 
   return { data: res.data ?? [], count: res.count ?? 0 }
 }
 
-// Bản ghi cho form Edit -> { id, mssv, i_status, obj_json }
+// Bản ghi cho form Edit -> { id, mssv, status, obj_json }
 export async function fetchPreOffer(id) {
   return await call(() => $fetch('/api/pre-offer/detail', { query: { id } }))
 }
@@ -52,7 +52,7 @@ export async function updatePreOffer(id, objJson) {
 // action = 'accept' | 'on_board' | 'reject' -> status mới
 export async function changePreOfferStatus(id, action) {
   const res = await call(() => $fetch('/api/pre-offer/status', { method: 'POST', body: { id, action } }))
-  return res.i_status
+  return res.status
 }
 
 // Link Drive lấy từ GDoc của bản ghi -> { folderUrl }

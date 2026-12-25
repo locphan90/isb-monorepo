@@ -5,7 +5,7 @@ import { isUnauthorized } from '#core/data/transformers/studentSelfEdit'
 
 export const useStudentGrades = () => {
   const snackbar = useSnackbarStore()
-  const { clear } = useUserSession()
+  const hardSignOut = useSignOut()
 
   const loading = ref(false)
   const loaded = ref(false)
@@ -21,8 +21,7 @@ export const useStudentGrades = () => {
       loaded.value = true
     } catch (e) {
       if (isUnauthorized(e)) {
-        await clear()
-        await navigateTo('/login')
+        await hardSignOut()
         return
       }
       snackbar.trigger({ message: enrollmentErrorMessage(e), color: 'error' })

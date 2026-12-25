@@ -1,6 +1,6 @@
 // Chuyển hồ sơ application đang Offered thành sinh viên chính thức. body: { id, mssv, klass }
-// Quyền: menu Admission + nút convert_to_student; chỉ hồ sơ status 21. DB làm trong một câu lệnh: mssv mới, objProfile.Klass,
-// objProfile.ApplicationID (mã cũ), i_status -> 1. MSSV đã có người dùng -> 409 STUDENT_DUPLICATED.
+// Quyền: menu Admission + nút convert_to_student; chỉ hồ sơ 5-OFFERED. DB làm trong một câu lệnh: mssv mới, objProfile.Klass,
+// objProfile.ApplicationID (mã cũ), status -> 1-CURRENT. MSSV đã có người dùng -> 409 STUDENT_DUPLICATED.
 import { isValidMssv } from '~/data/transformers/studentJson'
 import { APPLICATION_BUTTONS } from '~/data/schemas/applicationForm'
 

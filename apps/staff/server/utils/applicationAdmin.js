@@ -12,13 +12,13 @@ export const requireApplicationAccess = async (event, buttonKey) => {
   return await requireAdminAccess(event, APPLICATION_MENU_KEY, buttonKey)
 }
 
-// Hồ sơ { id, mssv, i_status, domain, obj_json (đủ mọi nhóm) } — 404 nếu không có, 409 nếu không phải application hoặc
+// Hồ sơ { id, mssv, status, domain, obj_json (đủ mọi nhóm) } — 404 nếu không có, 409 nếu không phải application hoặc
 // status hiện tại không cho phép action này.
 export const loadApplicationRow = async (event, id, buttonKey) => {
   const row = await rpcOrThrow(event, 'get_student_by_id', { p_id: parseSubjectId(id) })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
   await assertStudentDomain(event, row)
-  if (!isApplicationStatus(row.i_status) || !actionAllowedForStatus(buttonKey, row.i_status)) {
+  if (!isApplicationStatus(row.status) || !actionAllowedForStatus(buttonKey, row.status)) {
     throw createError({ statusCode: 409, statusMessage: 'APPLICATION_STATUS_NOT_ALLOWED' })
   }
   return row

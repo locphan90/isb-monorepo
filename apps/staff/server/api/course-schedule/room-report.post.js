@@ -3,6 +3,7 @@
 // Chỉ lấy khóa course_id (khóa đang chọn ở danh sách bên trái, phải thuộc domain của user): mọi buổi có phòng của khóa đó trong khoảng ngày; mỗi buổi một dòng theo mẫu: Room, Booking Date, From, To, Booker, Phone, Email, Host, Title (= note của buổi), Description (= số học viên của khóa).
 // Quyền: menu Course Schedule + nút room_report.
 import { STATUS, ACTIVE_OR_NULL_FILTER } from '#core/data/schemas/recordStatus'
+import { STATUS_GROUP } from '~/data/schemas/studentStatus'
 import { COURSE_SCHEDULE_MENU_KEY, COURSE_SCHEDULE_BUTTONS } from '~/data/schemas/courseScheduleSchema'
 import { safeFileBase } from '~/data/transformers/markSheetModel'
 import { loadActiveCourse, assertCourseInDomain } from '../../utils/courseSchedule'
@@ -37,18 +38,18 @@ const countStudentsByCourse = async (db, courseIds, domain) => {
     }
   }
 
-  // Bỏ sinh viên đã hủy (tbl_student.i_status = 0) và sinh viên thuộc domain khác
+  // Bỏ sinh viên đã hủy (tbl_student.s_status = 0) và sinh viên thuộc domain khác
   const allMssv = [...new Set([...mssvByCourse.values()].flatMap((set) => [...set]))]
   const cancelled = new Set()
   for (let i = 0; i < allMssv.length; i += 200) {
     const { data, error } = await db
       .from('tbl_student')
-      .select('mssv, i_status, domain')
+      .select('mssv, s_status, domain')
       .in('mssv', allMssv.slice(i, i + 200))
     if (error) throw dbError('student', error)
     for (const s of data || []) {
       const other = String(s.domain ?? '').trim().toUpperCase() !== domain.toUpperCase()
-      if (other || (s.i_status !== null && Number(s.i_status) === STATUS.CANCELLED)) cancelled.add(s.mssv)
+      if (other || Number(s.s_status) === STATUS_GROUP.DELETED) cancelled.add(s.mssv)
     }
   }
 
