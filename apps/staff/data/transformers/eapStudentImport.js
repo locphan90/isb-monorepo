@@ -1,6 +1,7 @@
 // Hàm THUẦN: chuẩn hóa dòng Excel EAP thành { mssv, obj } đúng nhóm/trường của studentProfileSchema.
 // Dữ liệu không có trường chính thức, hoặc không đọc được, nằm riêng trong obj.ImportExtra.
-import { EAP_IMPORT_EXTRA_KEY, EAP_STATUS } from '../schemas/eapStudentImport.js'
+import { statusGroup, STATUS_GROUP } from '../schemas/studentStatus.js'
+import { EAP_IMPORT_EXTRA_KEY, EAP_STATUS, EAP_STATUS_DETAIL } from '../schemas/eapStudentImport.js'
 
 // Status khi file để trống cột Status
 const NO_STATUS = '0-DELETED'
@@ -123,6 +124,18 @@ const toHistory = (attempts, current) => sortAttempts(attempts.filter((a) => a?.
   && !(attemptKey(a) === attemptKey(current) && a.EnglishLevel === current.EnglishLevel)))
 
 // row = { mssv, fullName, ... } (khóa theo EAP_COLUMNS), today = 'YYYY-MM-DD'
+// Status của một dòng: 'Status 1' trước, không có thì 'Status'. null = có chữ nhưng không hiểu được
+const statusCell = (v) => {
+  const s = String(v ?? '').trim().toLowerCase()
+  return s === '#n/a' ? '' : s
+}
+const toStatus = (row) => {
+  const detail = statusCell(row.statusDetail)
+  if (detail) return EAP_STATUS_DETAIL[detail] ?? null
+  const coarse = statusCell(row.status)
+  return coarse ? EAP_STATUS[coarse] ?? null : NO_STATUS
+}
+
 // -> { mssv, status (null = Status không hiểu được), obj }
 export const toEapStudent = (row, today) => {
   const year = Number(today.slice(0, 4))
@@ -207,8 +220,7 @@ export const toEapStudent = (row, today) => {
 
   const current = placement ?? (first.EnglishTest ? first : sortAttempts(attempts.filter((a) => a.EnglishTest)).at(-1))
 
-  const statusText = text(row.status).toLowerCase()
-  const status = statusText ? EAP_STATUS[statusText] ?? null : NO_STATUS
+  const status = toStatus(row)
 
   const obj = { objProfile: profile }
   if (current) {
@@ -227,7 +239,8 @@ const mergeRows = (list) => {
   let status = NO_STATUS
   const history = []
   for (const s of list) {
-    if (s.status !== NO_STATUS) status = s.status
+    // MSSV lặp lại: đã tốt nghiệp thì giữ, không thì dòng dưới ghi đè
+    if (s.status !== NO_STATUS && statusGroup(status) !== STATUS_GROUP.GRAD) status = s.status
     for (const [group, values] of Object.entries(s.obj)) {
       if (group === 'objEng') {
         const { History, ...flat } = values
@@ -253,7 +266,7 @@ export const buildEapStudents = (rows, today) => {
     const fail = !s.mssv ? 'Missing MSSV.'
       : !isValidMssv(s.mssv) ? 'Invalid MSSV.'
         : !s.obj.objProfile.FullName ? 'Missing name.'
-          : s.status === null ? `Unknown status "${String(r.status).trim()}".` : ''
+          : s.status === null ? `Unknown status "${String(r.statusDetail || r.status).trim()}".` : ''
     if (fail) { skipped.push({ row: r.row, mssv: s.mssv, reason: fail }); continue }
     if (!byMssv.has(s.mssv)) byMssv.set(s.mssv, [])
     byMssv.get(s.mssv).push({ ...s, row: r.row })

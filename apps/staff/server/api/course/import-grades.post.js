@@ -44,6 +44,7 @@ export default defineEventHandler(async (event) => {
 
   let updated = 0
   let autoGraded = []
+  let locked = []
   if (updates.length) {
     const result = await rpcOrThrow(event, 'import_course_grades', {
       p_course_id: courseId,
@@ -56,14 +57,17 @@ export default defineEventHandler(async (event) => {
       p_user: access.email,
     })
     const matched = new Set((result?.matched || []).map(String))
+    locked = (result?.locked || []).map(String)
     updated = matched.size
     autoGraded = Array.isArray(result?.graded) ? result.graded : []
     // MSSV không có trong khóa (hoặc dòng điểm đã hủy): báo lại theo số dòng của file
     for (const u of updates) {
-      if (!matched.has(u.mssv)) skipped.push({ row: u.row, mssv: u.mssv, reason: 'This student is not in this course.' })
+      if (!matched.has(u.mssv)) {
+        skipped.push({ row: u.row, mssv: u.mssv, reason: locked.includes(u.mssv) ? 'Grades are locked for this student.' : 'This student is not in this course.' })
+      }
     }
   }
 
   skipped.sort((a, b) => a.row - b.row)
-  return { courseName: course.courseName, total: sheet.rows.length, updated, blank, hasGradeColumn: sheet.hasGradeColumn, autoGraded, skipped }
+  return { courseName: course.courseName, total: sheet.rows.length, updated, blank, locked, hasGradeColumn: sheet.hasGradeColumn, autoGraded, skipped }
 })

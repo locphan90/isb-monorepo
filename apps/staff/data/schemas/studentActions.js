@@ -42,6 +42,12 @@ export const studentActionDefs = {
     icon: 'mdiPrinterOutline',
     modal: 'print', // hộp thoại PrintDocumentsModal.vue (các mẫu khai ở advisorPrintSchema.js)
   },
+  change_status: {
+    label: 'Change Status',
+    icon: 'mdiAccountSwitchOutline',
+    modal: 'changeStatus', // ChangeStatusModal.vue (status theo domain khai ở studentStatusChange.js)
+    groups: STUDENT_GROUPS,
+  },
   view_payment: {
     label: 'View Payment Status',
     icon: 'mdiCashCheck',
@@ -109,7 +115,7 @@ export const menuStudentActions = {
     'send_schedule'
   ],
   // Student Advisor: xem điểm (chỉ xem) + in mẫu
-  'student-advisor': ['view_grades', 'print_documents'],
+  'student-advisor': ['view_grades', 'print_documents', 'change_status'],
 }
 
 // Action của một menu, dạng [{ key, label, icon, modal }] (key chưa khai trong defs thì bỏ qua).

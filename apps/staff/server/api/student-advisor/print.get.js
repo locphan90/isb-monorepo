@@ -23,10 +23,10 @@ export default defineEventHandler(async (event) => {
   if (!doc || !isValidMssv(mssv)) throw createError({ statusCode: 400, statusMessage: 'INVALID_BODY' })
   if (!access.groups.includes('objProfile')) throw createError({ statusCode: 403, statusMessage: 'PROFILE_GROUP_HIDDEN' })
 
-  const row = await rpcOrThrow(event, 'get_student', { p_mssv: mssv })
+  const domain = await selectedDomain(event)
+  const row = await rpcOrThrow(event, 'get_student', { p_mssv: mssv, p_domain: domain })
   if (!row) throw createError({ statusCode: 404, statusMessage: 'STUDENT_NOT_FOUND' })
   await assertStudentDomain(event, row)
-  const domain = await selectedDomain(event)
 
   const objJson = row.obj_json || {}
   const profile = { ...(objJson.objProfile || {}) }
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
   if (doc.type === 'transcript' || doc.variant === 'completion') {
     const db = useSupabaseAdmin(event)
     const gradeRows = must(await db.from('tbl_grade').select('id, course_id, obj_json')
-      .eq('mssv', row.mssv).or(ACTIVE_OR_NULL_FILTER).limit(1000))
+      .eq('mssv', row.mssv).eq('domain', domain).or(ACTIVE_OR_NULL_FILTER).limit(1000))
     const ids = [...new Set(gradeRows.map((g) => g.course_id).filter((id) => id !== null))]
     const courseRows = ids.length
       ? must(await db.from('tbl_course').select('id, course_name, subject, coef, start_date').in('id', ids).or(ACTIVE_OR_NULL_FILTER))

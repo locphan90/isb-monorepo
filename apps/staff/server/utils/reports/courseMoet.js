@@ -66,6 +66,7 @@ export const courseMoet = defineReport({
       join public.tbl_grade g on g.course_id = c.id and coalesce(g.i_status, 1) = 1
       ${scoreJoin('g', 'sc')}
       where coalesce(c.i_status, 1) = 1
+        and upper(btrim(c.domain)) = upper(btrim(:student_domain))
         and upper(left(btrim(c.course_name), length(btrim(:partner_code)) + 2)) = upper(btrim(:partner_code)) || '_Q'
       order by g.mssv, (sc.total is null), c.id desc
     )

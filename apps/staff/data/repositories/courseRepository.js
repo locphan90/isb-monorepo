@@ -56,3 +56,22 @@ export async function importCourseGradesViaApi(courseId, file) {
   body.append('file', file)
   return await $fetch('/api/course/import-grades', { method: 'POST', body })
 }
+
+// Xóa khóa chưa có học viên
+export async function deleteCourseViaApi(id, domain) {
+  return await $fetch('/api/course/delete', { method: 'POST', body: { id, domain } })
+}
+// Add Cost: danh sách giảng viên + chi phí, và thêm / sửa / xóa
+export async function fetchCourseCosts(id, domain) {
+  return await $fetch('/api/course/costs', { query: { id, domain } })
+}
+export async function changeCourseCost(body) {
+  return await $fetch('/api/course/costs', { method: 'POST', body })
+}
+// Khóa điểm
+export async function fetchCourseLocks(id, domain) {
+  return await $fetch('/api/course/locks', { query: { id, domain } })
+}
+export async function setCourseLocks(body) {
+  return await $fetch('/api/course/locks', { method: 'POST', body })
+}

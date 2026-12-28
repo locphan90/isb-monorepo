@@ -9,6 +9,7 @@ export const EAP_COLUMNS = {
   mssv: 'MSSV',
   fullName: 'Full Name',
   status: 'Status',
+  statusDetail: 'Status 1',
   intake: 'Commencing intake',
   program: 'Program',
   cohort: 'Cohort',
@@ -36,12 +37,23 @@ export const EAP_COLUMNS = {
   offer: 'Offer',
 }
 
-// Cột Status trong file -> tbl_student.status. Ô trống -> 0-DELETED.
-export const EAP_STATUS = {
-  current: '1-CURRENT', deferred: '2-DEFER', completed: '4-COMPLETED',
-  withdrawal: '3-WITHDRAWAL', 'withdrawal/expelled': '3-EXPELLED', 'withdrawal/rejected': '3-REJECTED',
+// Status lấy theo cột 'Status 1' (có lý do); ô trống / #N/A thì lấy cột 'Status'. Cả hai trống -> 0-DELETED.
+export const EAP_STATUS_DETAIL = {
+  'currently enrolled': '1-CURRENT',
+  deferred: '2-DEFER',
+  'intake delay': '2-DEFER_INTAKE_DELAY',
+  drop: '3-DROP',
+  withdrawal: '3-DROP_WITHDRAWAL',
+  expelled: '3-DROP_EXPELLED',
+  'initial drop': '3-DROP_INITIAL',
+  inactive: '3-DROP_INACTIVE',
+  'completed eap': '4-GRAD',
 }
-export const EAP_STATUS_VALUES = ['0-DELETED', ...Object.values(EAP_STATUS)]
+export const EAP_STATUS = {
+  current: '1-CURRENT', deferred: '2-DEFER', completed: '4-GRAD',
+  withdrawal: '3-DROP_WITHDRAWAL', 'withdrawal/expelled': '3-DROP_EXPELLED', 'withdrawal/rejected': '3-DROP_INITIAL',
+}
+export const EAP_STATUS_VALUES = [...new Set(['0-DELETED', ...Object.values(EAP_STATUS_DETAIL), ...Object.values(EAP_STATUS)])]
 
 // Các khóa của một lần thi trong objEng.History (điểm hiện tại nằm ở chính objEng)
 export const EAP_ATTEMPT_TEXT_FIELDS = ['EnglishTest', 'EnglishLevel', 'EngTestDate', 'Result']

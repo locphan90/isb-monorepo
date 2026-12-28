@@ -11,8 +11,9 @@ export default defineEventHandler(async (event) => {
 
   let query = useSupabaseAdmin(event)
     .from('tbl_course')
-    .select('id, course_name, subject, start_date, end_date, obj_lecturer')
+    .select('id, domain, course_name, subject, start_date, end_date, obj_lecturer')
     .eq('i_status', STATUS.ACTIVE)
+    .in('domain', domains)
     .order('start_date', { ascending: false })
     .limit(1000)
   if (!includePast) query = query.gte('end_date', today)
@@ -24,8 +25,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // Chỉ trả các khóa thuộc domain của user đăng nhập
-  const subjectCodes = await loadDomainSubjectCodes(event, domains)
-  const courses = (data || []).map(toCourseInfo).filter((c) => courseInDomain(c.courseName, subjectCodes))
+  const courses = (data || []).map(toCourseInfo)
   const counts = courses.length
     ? await rpcOrThrow(event, 'get_course_schedule_counts', { p_course_ids: courses.map((c) => c.id) })
     : {}

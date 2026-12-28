@@ -1,5 +1,5 @@
 // Tiện ích cho danh sách / sửa khóa ở Create Course.
-export const COURSE_LIST_COLUMNS = 'id, course_name, subject, coef, rate, obj_rate, pic, start_date, end_date, obj_lecturer'
+export const COURSE_LIST_COLUMNS = 'id, domain, course_name, subject, coef, rate, obj_rate, pic, start_date, end_date, obj_lecturer, grade_locked, updated_at'
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 
@@ -8,6 +8,9 @@ export const courseLecturersOf = (row) =>
   (Array.isArray(row.obj_lecturer) ? row.obj_lecturer : [])
     .filter((l) => l?.email)
     .map((l) => ({
+      id: l.id || '',
+      created_by: l.created_by || '',
+      hours_by: l.hours_by || '',
       email: String(l.email).trim().toLowerCase(),
       name: l.name || l.email,
       role: l.role || '',
@@ -18,6 +21,8 @@ export const courseLecturersOf = (row) =>
       start_date: String(l.start_date || '').slice(0, 10),
       end_date: String(l.end_date || '').slice(0, 10),
       other_costs: (Array.isArray(l.other_costs) ? l.other_costs : []).map((c) => ({
+        id: c?.id || '',
+        created_by: c?.created_by || '',
         type: c?.type || '',
         unit: c?.unit || '',
         unit_price: num(c?.unit_price),
@@ -53,5 +58,6 @@ export const toCourseRow = (row, today) => {
     endDate,
     status: endDate && endDate < today ? 'ended' : startDate && startDate > today ? 'upcoming' : 'running',
     lecturers: courseLecturersOf(row),
+    gradeLocked: row.grade_locked === true,
   }
 }

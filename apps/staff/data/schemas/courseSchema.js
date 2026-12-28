@@ -10,7 +10,7 @@ export const COURSE_STATUS = { ACTIVE: 1, DELETED: 0 } // xóa luôn là soft de
 export const COURSE_EAP_MENU_KEY = 'academic-course-create-eap'
 export const COURSE_MENU_KEY = 'academic-course-create' // khớp key trong config/menu.js
 
-export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades', PRINT_MOET: 'print_moet' } // nút phân quyền (PermBtn) của menu Create Course
+export const COURSE_BUTTONS = { EDIT: 'edit', STUDENTS: 'students', GRADES: 'grades', EXAM_LIST: 'exam_list', MARK_SHEET: 'mark_sheet', IMPORT_GRADES: 'import_grades', PRINT_MOET: 'print_moet', ADD_COST: 'add_cost', DELETE: 'delete', LOCK_GRADES: 'lock_grades' } // nút phân quyền (PermBtn) của menu Create Course
 
 // Import điểm từ file MarkSheet đã nhập tay (nút Import grades): giới hạn file và các cột điểm
 export const GRADE_IMPORT_MAX_BYTES = 2 * 1024 * 1024 // 2 MB

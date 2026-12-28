@@ -36,10 +36,11 @@ const call = async (fn) => {
 
 // { data: [{ id, mssv, status, obj_json }], count } — obj_json chỉ gồm các nhóm trường phòng ban được xem
 // statuses: mảng status cần lấy (rỗng = mọi status trong phạm vi của menu); applicationsOnly: chỉ hồ sơ application (nhóm 5)
-export async function fetchStudentList({ search = '', page = 1, pageSize = 20, menuKey, statuses = [], applicationsOnly = false } = {}) {
+export async function fetchStudentList({ search = '', page = 1, pageSize = 20, menuKey, statuses = [], applicationsOnly = false, filter = '' } = {}) {
   const query = { menuKey, search, page, pageSize }
   if (statuses.length) query.statuses = statuses.join(',')
   if (applicationsOnly) query.applicationsOnly = 1
+  if (filter) query.filter = filter
   const res = await call(() => $fetch('/api/students', { query }))
   return { data: res.data ?? [], count: res.count ?? 0 }
 }
@@ -103,4 +104,20 @@ export async function downloadApplicationFile(kind, id) {
 // Offered -> sinh viên chính thức: đổi ApplicationID thành MSSV thật, ghi Class, lưu ApplicationID cũ vào obj_json -> { id, mssv, status }
 export async function convertApplicationToStudent(id, mssv, klass) {
   return await call(() => $fetch('/api/application/convert', { method: 'POST', body: { id, mssv, klass } }))
+}
+
+// Import lại sinh viên MBA từ file hệ thống cũ. apply = false: chỉ xem trước.
+export async function importMbaStudents(file, apply = false) {
+  const body = new FormData()
+  body.append('file', file)
+  if (apply) body.append('apply', '1')
+  return await call(() => $fetch('/api/students/import-mba', { method: 'POST', body }))
+}
+
+export async function fetchStatusHistory(id, menuKey) {
+  return await call(() => $fetch('/api/students/status-history', { query: { id, menuKey } }))
+}
+
+export async function changeStudentStatus(id, input, menuKey) {
+  return await call(() => $fetch('/api/students/change-status', { method: 'POST', body: { ...input, id, menuKey } }))
 }

@@ -3,11 +3,13 @@
 // Quyền: menu Create Course.
 import { STATUS } from '#core/data/schemas/recordStatus'
 import { COURSE_MENU_KEY } from '~/data/schemas/courseSchema'
+import { selectedDomain } from '../../utils/studentDomain'
 
 const PREFIX_MAX = 100
 
 export default defineEventHandler(async (event) => {
   await requireAdminAccess(event, COURSE_MENU_KEY)
+  const domain = await selectedDomain(event)
 
   const prefix = String(getQuery(event).prefix ?? '').trim()
   if (!prefix || prefix.length > PREFIX_MAX) throwInvalid('Invalid course name prefix.')
@@ -15,6 +17,7 @@ export default defineEventHandler(async (event) => {
   const { data, error } = await useSupabaseAdmin(event)
     .from('tbl_course')
     .select('course_name')
+    .eq('domain', domain)
     .like('course_name', `${escapeLike(prefix)}%`)
     .eq('i_status', STATUS.ACTIVE)
     .limit(1000)

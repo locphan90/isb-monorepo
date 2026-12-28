@@ -41,6 +41,8 @@ const countStudentsByCourse = async (db, courseIds, domain) => {
   // Bỏ sinh viên đã hủy (tbl_student.s_status = 0) và sinh viên thuộc domain khác
   const allMssv = [...new Set([...mssvByCourse.values()].flatMap((set) => [...set]))]
   const cancelled = new Set()
+  const here = new Set()
+  const elsewhere = new Set()
   for (let i = 0; i < allMssv.length; i += 200) {
     const { data, error } = await db
       .from('tbl_student')
@@ -49,9 +51,15 @@ const countStudentsByCourse = async (db, courseIds, domain) => {
     if (error) throw dbError('student', error)
     for (const s of data || []) {
       const other = String(s.domain ?? '').trim().toUpperCase() !== domain.toUpperCase()
-      if (other || Number(s.s_status) === STATUS_GROUP.DELETED) cancelled.add(s.mssv)
+      if (other) elsewhere.add(s.mssv)
+      else {
+        here.add(s.mssv)
+        if (Number(s.s_status) === STATUS_GROUP.DELETED) cancelled.add(s.mssv)
+      }
     }
   }
+  // Một MSSV có thể có bản ghi ở nhiều domain: chỉ bỏ khi KHÔNG có bản ghi nào ở domain đang chọn
+  for (const m of elsewhere) if (!here.has(m)) cancelled.add(m)
 
   const out = new Map()
   for (const [id, set] of mssvByCourse) out.set(id, [...set].filter((m) => !cancelled.has(m)).length)
@@ -100,19 +108,19 @@ export default defineEventHandler(async (event) => {
   for (let i = 0; i < courseIds.length; i += 200) {
     const { data, error } = await db
       .from('tbl_course')
-      .select('id, course_name')
+      .select('id, domain, course_name')
+      .in('domain', domains)
       .eq('i_status', STATUS.ACTIVE)
       .in('id', courseIds.slice(i, i + 200))
     if (error) throw dbError('course', error)
     for (const c of data || []) courseNames.set(Number(c.id), c.course_name)
   }
-  const subjectCodes = await loadDomainSubjectCodes(event, domains)
 
   // Số học viên mỗi khóa: đếm mssv khác nhau trong tbl_grade (dòng đang dùng), chỉ tính sinh viên còn dùng — cùng cách với báo cáo "Students"
   const studentCount = await countStudentsByCourse(db, courseIds, await selectedDomain(event))
 
   const rows = withRoom
-    .filter((s) => courseInDomain(courseNames.get(Number(s.course_id)), subjectCodes))
+    .filter((s) => courseNames.has(Number(s.course_id)))
     .map((s) => ({
       date: toDateOnly(s.session_date),
       start: s.start_time,

@@ -4,29 +4,20 @@
   đặt ngày học, giờ, phòng, giảng viên, ghi chú bằng lịch. Có thể lập nhanh theo thứ trong tuần,
   bấm từng ngày để thêm/sửa/xóa, rồi bấm Save một lần. Sửa lại một ngày về sau cũng làm ở đây.
   Dữ liệu lưu ở tbl_course_schedule qua /api/course-schedule (server kiểm tra quyền menu + nút Save).
-  Danh sách khóa hiển thị và tìm giống Create Course: mặc định chỉ khóa còn hiệu lực (chưa kết thúc); có ô tìm theo chữ (course, subject)
-  và ô Quarter để tìm theo quý.
-  Room booking report: chỉ xuất khóa đang chọn ở danh sách bên trái (chưa chọn thì báo chọn khóa); bấm Export Excel mở hộp thoại điền Booker / Phone / Email (Booker = tên user, Email = email đăng nhập, Phone để trống), rồi mới xuất file; To mặc định là ngày cuối của quý hiện tại. Khi đang tìm (có chữ hoặc có chọn quý) danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
+  Danh sách khóa hiển thị và tìm giống Create Course: mặc định chỉ khóa còn hiệu lực (chưa kết thúc); có ô tìm theo chữ (course, subject).
+  Room booking report: chỉ xuất khóa đang chọn ở danh sách bên trái (chưa chọn thì báo chọn khóa); bấm Export Excel mở hộp thoại điền Booker / Phone / Email (Booker = tên user, Email = email đăng nhập, Phone để trống), rồi mới xuất file; To mặc định là ngày cuối của quý hiện tại. Khi đang tìm danh sách lấy cả khóa đã kết thúc, bỏ tìm thì quay lại chỉ khóa còn hiệu lực.
 -->
 <template>
   <div class="schedule-page">
     <!-- ── Danh sách khóa ───────────────────────────────────────────────── -->
     <aside class="card courses">
       <div class="card-title">Courses</div>
-      <!-- Ô tìm giống Create Course: chữ (course, subject) + quý -->
+      <!-- Ô tìm theo chữ (course, subject) -->
       <div class="native-fields list-tools">
         <v-text-field v-model="search" label="Search course or subject" density="compact" hide-details clearable />
-        <v-select
-          v-model="searchQuarter"
-          :items="searchQuarterOptions"
-          label="Quarter"
-          density="compact"
-          hide-details
-          clearable
-        />
       </div>
 
-      <v-progress-linear v-if="loadingCourses || loadingSubjects" indeterminate />
+      <v-progress-linear v-if="loadingCourses" indeterminate />
       <p v-else-if="!visibleCourses.length" class="hint">
         {{ hasFilter ? 'No courses match your search.' : 'No active courses. Use the search to find past courses.' }}
       </p>
@@ -254,18 +245,17 @@ import {
 } from '~/data/schemas/courseScheduleSchema'
 import { formatDateLong } from '#core/data/transformers/scheduleDates'
 import {
-  fromServerSession, newSession, sessionsForWeekdays, sortSessions, diffSchedule, validateSchedule, courseMatchesSubjects,
+  fromServerSession, newSession, sessionsForWeekdays, sortSessions, diffSchedule, validateSchedule,
 } from '~/data/transformers/courseScheduleTransformer'
 import { safeFileBase } from '~/data/transformers/markSheetModel'
-import { buildQuarterOptions, quarterOfDate } from '~/data/transformers/subjectTransformer'
-import { courseInQuarter, quarterRange } from '~/data/transformers/courseRules'
+import { quarterOfDate } from '~/data/transformers/subjectTransformer'
+import { quarterRange } from '~/data/transformers/courseRules'
 
 definePageMeta({ title: 'Course Schedule — Academic Admin' })
 
 const STATUS_LABEL = { running: 'In progress', upcoming: 'Upcoming', ended: 'Ended' }
 
 const { fetchCourses, fetchSchedule, saveSchedule, downloadRoomReport: fetchRoomReport } = useCourseSchedule()
-const { fetchSubjects } = useCourseData()
 const snackbar = useSnackbarStore()
 const { user } = storeToRefs(useUserStore())
 
@@ -277,23 +267,16 @@ const fail = async (e, fallback) => {
 
 // ── danh sách khóa ───────────────────────────────────────────────────────────
 const search = ref('')
-const searchQuarter = ref('') // lọc theo quý 'YYYYQn'; '' = mọi quý
 const courses = ref([])
 const loadingCourses = ref(false)
-const subjectCodes = ref([])
-const loadingSubjects = ref(false)
-
-// Quý để lọc: 12 quý trước đến 7 quý sau quý hiện tại (giờ Việt Nam), xếp từ mới đến cũ — giống Create Course
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
-const searchQuarterOptions = buildQuarterOptions(`${Number(today.slice(0, 4)) - 3}${today.slice(4)}`, 20).reverse()
-// Đang tìm (có chữ hoặc có chọn quý): lấy cả khóa đã kết thúc; không tìm thì chỉ khóa còn hiệu lực
-const hasFilter = computed(() => !!(search.value || '').trim() || !!searchQuarter.value)
+// Đang tìm: lấy cả khóa đã kết thúc; không tìm thì chỉ khóa còn hiệu lực
+const hasFilter = computed(() => !!(search.value || '').trim())
 
 const visibleCourses = computed(() => {
   const q = (search.value || '').trim().toLowerCase()
   return courses.value.filter((c) => {
-    if (!courseMatchesSubjects(c.courseName, subjectCodes.value)) return false // chỉ khóa của domain đang chọn
-    if (searchQuarter.value && !courseInQuarter(c, searchQuarter.value)) return false
+    if (c.domain !== user.value.domain) return false // chỉ khóa của domain đang chọn (cột tbl_course.domain)
     return !q || c.courseName.toLowerCase().includes(q) || c.subject.toLowerCase().includes(q)
   })
 })
@@ -313,18 +296,6 @@ async function loadCourses() {
 }
 // Chuyển giữa "không tìm" và "đang tìm" thì tải lại (gõ thêm chữ khi đang tìm không gọi lại server)
 watch(hasFilter, loadCourses, { immediate: true })
-
-// Môn học theo domain đang chọn (giống trang Create Course)
-watch(() => user.value.domain, async (domain) => {
-  loadingSubjects.value = true
-  try {
-    subjectCodes.value = (await fetchSubjects(domain)).map((s) => s.value)
-  } catch (e) {
-    notify(e.message || 'Failed to load subjects.', 'error')
-  } finally {
-    loadingSubjects.value = false
-  }
-}, { immediate: true })
 
 // ── lịch của khóa đang chọn ──────────────────────────────────────────────────
 const selected = ref(null) // { id, courseName, subject, startDate, endDate, lecturers }

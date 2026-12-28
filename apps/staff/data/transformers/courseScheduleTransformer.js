@@ -103,10 +103,6 @@ export const validateSchedule = (sessions, course) => {
   return ''
 }
 
-// Chỉ giữ khóa thuộc môn của domain đang chọn: course_name = <subj_code>_Q<quý><năm>_<lớp>
-export const courseMatchesSubjects = (courseName, subjectCodes) =>
-  subjectCodes.some((code) => courseName.startsWith(`${code}_Q`))
-
 // Lỗi từ API -> câu thông báo cho người dùng
 const ERROR_MESSAGES = {
   FORBIDDEN: 'You do not have permission to do this.',

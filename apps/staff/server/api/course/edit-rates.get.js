@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   }
   const row = data?.[0]
   if (!row) throw createError({ statusCode: 404, statusMessage: 'COURSE_NOT_FOUND' })
-  await assertCourseInDomain(event, { courseName: row.course_name }, [domain])
+  await assertCourseInDomain(event, row, [domain])
 
   return await loadCourseEditRates(event, row, domain)
 })

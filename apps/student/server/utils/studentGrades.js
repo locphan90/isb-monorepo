@@ -50,7 +50,7 @@ export const buildGradeRows = (gradeRows, courses) => {
 }
 
 // Đọc điểm của một MSSV: tbl_grade (i_status 0 hoặc null) + tbl_course để lấy tên khóa / môn
-export const loadStudentGrades = async (event, mssv) => {
+export const loadStudentGrades = async (event, mssv, domain) => {
   const db = useSupabaseAdmin(event)
   const fail = (what, error) => {
     console.error(`[student-grades] ${what} query failed:`, error.message)
@@ -61,6 +61,7 @@ export const loadStudentGrades = async (event, mssv) => {
     .from('tbl_grade')
     .select('id, course_id, obj_json')
     .eq('mssv', mssv)
+    .eq('domain', domain)
     .or(ACTIVE_OR_NULL_FILTER)
     .order('id', { ascending: true })
   if (error) fail('grade', error)

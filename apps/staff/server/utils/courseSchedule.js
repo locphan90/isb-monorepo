@@ -114,32 +114,14 @@ export const parseScheduleSave = (body, course, lecturers) => {
   return { upserts, deletes }
 }
 
-// tbl_course không có cột domain nên khóa thuộc domain nào được suy ra từ môn học:
-// course_name = <subj_code>_Q<quý><năm>_<lớp>, subj_code thuộc tbl_subject của domain đó.
-// Trả về mảng subj_code của các domain truyền vào (domains lấy từ requireAdminAccess, không từ client).
-export const loadDomainSubjectCodes = async (event, domains) => {
-  if (!domains?.length) return []
-  const { data, error } = await useSupabaseAdmin(event)
-    .from('tbl_subject')
-    .select('subj_code')
-    .in('domain', domains)
-  if (error) {
-    console.error('[course-schedule] subject query failed:', error.message)
-    throw createError({ statusCode: 500, statusMessage: 'DB_ERROR' })
-  }
-  return (data || []).map((r) => r.subj_code).filter(Boolean)
-}
-
-// Khóa có thuộc domain của user không (subjectCodes từ loadDomainSubjectCodes)
-// (Không import từ data/transformers vì file đó dùng alias #core/ mà server không resolve được; quy tắc giống courseMatchesSubjects ở đó)
-export const courseInDomain = (courseName, subjectCodes) =>
-  subjectCodes.some((code) => String(courseName || '').startsWith(`${code}_Q`))
+// Khóa thuộc domain nào: cột tbl_course.domain (domains lấy từ requireAdminAccess, không từ client)
+const normDomain = (d) => String(d ?? '').trim().toUpperCase()
+export const courseInDomain = (course, domains) =>
+  !!normDomain(course?.domain) && (domains || []).some((d) => normDomain(d) === normDomain(course.domain))
 
 // Chặn thao tác trên khóa của domain khác
 export const assertCourseInDomain = async (event, course, domains) => {
-  if (!courseInDomain(course.courseName, await loadDomainSubjectCodes(event, domains))) {
-    throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN' })
-  }
+  if (!courseInDomain(course, domains)) throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN' })
 }
 
 // Giảng viên đang hoạt động (tbl_lecturer): Map email(thường) -> tên. Chỉ lấy email + tên, không lấy phần hồ sơ còn lại.
@@ -161,7 +143,7 @@ export const loadActiveLecturers = async (event, domain) => {
 export const loadActiveCourse = async (event, courseId) => {
   const { data, error } = await useSupabaseAdmin(event)
     .from('tbl_course')
-    .select('id, course_name, subject, start_date, end_date, obj_lecturer')
+    .select('id, domain, course_name, subject, start_date, end_date, obj_lecturer')
     .eq('id', courseId)
     .eq('i_status', STATUS.ACTIVE)
     .limit(1)
@@ -176,6 +158,7 @@ export const loadActiveCourse = async (event, courseId) => {
 // obj_lecturer là mảng giảng viên; khóa tạo không qua form có thể là {} (giá trị mặc định của cột) nên coi như rỗng
 export const toCourseInfo = (row) => ({
   id: Number(row.id),
+  domain: row.domain || '',
   courseName: row.course_name,
   subject: row.subject || '',
   startDate: toDateOnly(row.start_date),

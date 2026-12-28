@@ -16,7 +16,12 @@ export const useSupabaseAdmin = (event) => {
     throw createError({ statusCode: 500, statusMessage: 'SERVER_CONFIG_ERROR' })
   }
   return new PostgrestClient(`${url}/rest/v1`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      // App sinh viên: domain đang chọn (find_student_by_email đọc header này)
+      ...(event?.context?.studentDomain ? { 'x-student-domain': event.context.studentDomain } : {}),
+    },
   })
 }
 
@@ -24,6 +29,7 @@ export const useSupabaseAdmin = (event) => {
 const RPC_ERROR_STATUS = {
   EMAIL_NOT_REGISTERED: 403,
   EMAIL_DUPLICATED: 409,
+  DOMAIN_REQUIRED: 409,
   FIELD_NOT_EDITABLE: 403,
   NO_CHANGES: 400,
   INVALID_BODY: 400,
@@ -48,6 +54,8 @@ const RPC_ERROR_STATUS = {
   STUDENT_DUPLICATED: 409,
   PREMBA_NOT_INVITED: 403,
   PREMBA_LOCKED: 409,
+  COURSE_HAS_STUDENTS: 409,
+  COURSE_LOCKED: 409,
 }
 
 // Gọi RPC; lỗi nghiệp vụ trả về đúng mã (client dịch ra câu thông báo), lỗi khác chỉ log phía server

@@ -99,10 +99,14 @@ export const toUpdateCoursePayload = (id, f, domain) => ({
   domain,
   coef: Number(f.coef),
   pic: String(f.pic || '').trim(),
-  lecturers: f.lecturers.filter(l => l.lecturer?.email).map(toCourseLecturerJson)
+  // chỉ gửi người làm giảng viên đầu tiên (giờ giảng, giá giờ nhập ở Add Cost)
+  lecturer: f.lecturers[0]?.lecturer?.email ? { email: f.lecturers[0].lecturer.email } : null
 })
 
-export const validateCourseEditForm = (payload) => validateCourseUpdate(payload)
+export const validateCourseEditForm = (payload) => validateCourseUpdate({ ...payload, lecturers: [] })
+
+// Dòng giảng viên của hộp thoại Add Cost -> dữ liệu gửi đi (null nếu chưa chọn người)
+export const toLecturerEntry = (row) => (row?.lecturer?.email ? toCourseLecturerJson(row) : null)
 
 // Form + môn đã chọn -> dữ liệu gửi lên API (bỏ các dòng chưa chọn giảng viên). Domain do server xác nhận lại.
 // rateIds: id các Rate đã chọn (server tra lại số tiền, client không gửi)
@@ -131,13 +135,16 @@ const ERROR_MESSAGES = {
   DOMAIN_NOT_ALLOWED: 'You do not have access to this domain.',
   FORBIDDEN: 'You do not have permission to do this.',
   INVALID_BODY: 'Invalid data.',
-  INVALID_VALUE: 'Invalid data.'
+  INVALID_VALUE: 'Invalid data.',
+  COURSE_HAS_STUDENTS: 'This course already has students, so it cannot be deleted.',
+  COURSE_CHANGED: 'Someone else has just changed this course. Please reload and try again.',
+  NOT_OWNER: 'You can only change entries that you added.'
 }
 
 export const courseErrorMessage = (e) => {
   const text = [e?.data?.statusMessage, e?.statusMessage, e?.message].filter(Boolean).join(' | ')
   const code = Object.keys(ERROR_MESSAGES).find((c) => text.includes(c))
   if (code) return ERROR_MESSAGES[code]
-  if (e?.data?.statusMessage && e.data.statusMessage.startsWith('INVALID:')) return e.data.statusMessage.slice(8).trim()
+  if (e?.data?.statusMessage?.startsWith('INVALID:')) return e.data.statusMessage.slice(8).trim()
   return 'Something went wrong. Please try again.'
 }

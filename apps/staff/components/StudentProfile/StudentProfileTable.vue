@@ -6,6 +6,11 @@
         <option :value="null">All statuses</option>
         <option v-for="o in APPLICATION_STATUS_FILTER_OPTIONS" :key="o.value" :value="o.value">{{ o.title }}</option>
       </select>
+      <!-- Filter theo menu + domain (data/schemas/studentListFilters.js); chỉ hiện khi có khai báo -->
+      <select v-if="listFilters.length" v-model="listFilter" class="filter-select" aria-label="Filter" @change="onSearchEnter">
+        <option value="">All students</option>
+        <option v-for="f in listFilters" :key="f.key" :value="f.key" :disabled="f.disabled">{{ f.label }}{{ f.disabled ? ' (coming soon)' : '' }}</option>
+      </select>
       <input v-model="search" :placeholder="showApplicationFilters ? 'Search by ApplicationID or name...' : 'Search by MSSV or name...'" class="search-input" @keyup.enter="onSearchEnter" />
       <v-btn :loading="loading" @click="onSearchEnter">Search</v-btn>
       <!-- Nút riêng của từng menu (vd Add Application ở Admission), đặt cạnh nút Search; `reload` tải lại danh sách -->
@@ -21,6 +26,7 @@
           <th v-if="showApplicationFilters">Status</th>
           <th v-if="canField(menuKey, 'objProfile')">Class</th>
           <th v-for="g in booleanGroups" :key="g.key">{{ g.label }}</th>
+          <th v-if="showMissingDocs">Missing Documents</th>
           <th v-if="menuActions.length">Action</th>
         </tr>
       </thead>
@@ -31,6 +37,7 @@
           <td v-if="showApplicationFilters">{{ statusLabel(s.status) }}</td>
           <td v-if="canField(menuKey, 'objProfile')">{{ s.obj_json?.objProfile?.Klass }}</td>
           <td v-for="g in booleanGroups" :key="g.key">{{ completedCount(s, g) }}</td>
+          <td v-if="showMissingDocs" class="missing-cell">{{ missingDocs(s) }}</td>
           <td v-if="menuActions.length" class="actions-cell" @click.stop>
             <!-- Rê chuột vào icon hiện tên action (giống cột thao tác ở MBA-Create-Course). Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
             <v-tooltip v-for="a in actionsFor(s)" :key="a.key" :text="a.label" location="top">
@@ -90,6 +97,7 @@
 import { studentProfileSchema } from '#core/data/schemas/studentProfileSchema.js'
 import { getStudentFieldValue } from '~/data/transformers/studentFields.js'
 import { getMenuStudentActions, getStudentActionsFor } from '~/data/schemas/studentActions.js'
+import { getStudentListFilters } from '~/data/schemas/studentListFilters.js'
 import { getMenuStatusScope, statusLabel, APPLICATION_STATUS_FILTER_OPTIONS, STATUS_GROUP } from '~/data/schemas/studentStatus.js'
 
 const props = defineProps({
@@ -112,6 +120,11 @@ const statusFilter = ref(null)
 // Action hiện ra cho từng dòng theo status của sinh viên đó
 const actionsFor = (student) => getStudentActionsFor(props.menuKey, student.status)
 const snackbar = useSnackbarStore()
+const userStore = useUserStore()
+
+const listFilters = computed(() => getStudentListFilters(props.menuKey, userStore.user.domain))
+const listFilter = ref('')
+const appliedFilter = ref('') // filter của dữ liệu đang hiện trên bảng
 
 const search = ref('')
 const students = ref([])
@@ -133,13 +146,28 @@ const booleanGroups = computed(() =>
   )
 )
 
+// Cột giấy tờ còn thiếu: chỉ khi lọc Incomplete Dossier và menu được xem nhóm Documents
+const docsGroup = studentProfileSchema.groups.find((g) => g.key === 'docs')
+const showMissingDocs = computed(() => appliedFilter.value === 'incomplete_dossier' && canField(props.menuKey, 'docs'))
+
+function missingDocs(student) {
+  return docsGroup.fields
+    .filter((f) => String(getStudentFieldValue(student.obj_json, docsGroup, f)).toLowerCase() === 'false')
+    .map((f) => f.label)
+    .join(', ')
+}
+
 function completedCount(student, group) {
   const done = group.fields.filter((f) => getStudentFieldValue(student.obj_json, group, f) === true).length
   // Chỉ hiện số lượng đã có (không có mẫu số); nếu = 0 thì để trắng
   return done > 0 ? done : ''
 }
 
+// Số thứ tự lần tải: đổi filter nhanh thì kết quả của lần cũ về sau bị bỏ qua
+let loadSeq = 0
 async function load() {
+  const seq = ++loadSeq
+  const filter = listFilter.value
   loading.value = true
   try {
     const { data, count } = await fetchStudentList({
@@ -149,13 +177,17 @@ async function load() {
       menuKey: props.menuKey,
       statuses: showApplicationFilters.value && statusFilter.value !== null ? [statusFilter.value] : [],
       applicationsOnly: showApplicationFilters.value, // Admission luôn chỉ lấy hồ sơ application
+      filter,
     })
+    if (seq !== loadSeq) return
+    appliedFilter.value = filter
     students.value = data
     totalCount.value = count
   } catch (e) {
+    if (seq !== loadSeq) return
     snackbar.trigger({ message: e.message || 'Failed to load students.', color: 'error' })
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -164,9 +196,9 @@ onMounted(() => {
   load()
 })
 
-// Đổi domain ở header thì tải lại danh sách từ trang 1
-const userStore = useUserStore()
+// Đổi domain ở header thì bỏ filter (mỗi domain một bộ) và tải lại danh sách từ trang 1
 watch(() => userStore.user.domain, () => {
+  listFilter.value = ''
   page.value = 1
   load()
 })
@@ -214,8 +246,10 @@ function openAction(action, student) {
   gap: 8px;
   margin-bottom: 14px;
 }
-.status-select {
-  width: 130px;
+.filter-select { width: 190px; }
+.status-select { width: 130px; }
+.status-select,
+.filter-select {
   padding: 0.45rem 0.4rem;
   border: 1px solid #d1d5db;
   border-radius: 6px;
@@ -252,6 +286,7 @@ function openAction(action, student) {
   border-bottom: 1px solid #e2e8f0;
   white-space: nowrap;
 }
+.student-table td.missing-cell { white-space: normal; min-width: 260px; }
 .row { cursor: pointer; }
 .row:hover td { background: #f8fafc; }
 .actions-cell { display: flex; gap: 2px; }

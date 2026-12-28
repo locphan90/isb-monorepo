@@ -22,6 +22,10 @@
         </div>
         <div class="header-actions">
           <span class="user-display"><strong>{{ user?.name }}</strong></span>
+          <!-- Domain đang xem; có từ 2 domain thì bấm để đổi -->
+          <NuxtLink v-if="user?.domains?.length > 1" to="/select-domain" class="domain-switch" title="Switch program">
+            {{ user?.domain }} ▾
+          </NuxtLink>
           <button class="icon-btn" title="Sign out" aria-label="Sign out" @click="signOut">
             <AppIcon name="mdiLogout" :size="20" />
           </button>
@@ -240,6 +244,16 @@ const currentPageTitle = computed(() => route.meta?.title || '')
 
 .icon-btn:hover {
   background: rgba(255, 255, 255, 0.15);
+}
+
+.domain-switch {
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* Sidebar */

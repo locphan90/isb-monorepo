@@ -6,7 +6,11 @@ export default defineEventHandler(async (event) => {
   const mssv = String(student?.mssv ?? '').trim()
   if (!mssv) throw createError({ statusCode: 403, statusMessage: 'EMAIL_NOT_REGISTERED' })
 
-  const grades = await loadStudentGrades(event, mssv)
+  // Domain của bản ghi 1-CURRENT đang đăng nhập: cùng MSSV ở domain khác không được trộn điểm
+  const record = await rpcOrThrow(event, 'find_student_by_email', { p_email: user.email })
+  if (!record?.domain) throw createError({ statusCode: 403, statusMessage: 'EMAIL_NOT_REGISTERED' })
+
+  const grades = await loadStudentGrades(event, mssv, record.domain)
   const fullName = String(student.fullName ?? student.profile?.FullName ?? '').trim()
   return { student: { mssv, fullName }, grades }
 })

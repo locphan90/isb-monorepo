@@ -12,6 +12,7 @@
 //   tbl_course.obj_rate; cột rate = Rate chọn đầu tiên (null nếu không chọn). Id không hợp lệ bị từ chối.
 // - Sau khi create_course, MỘT lệnh update ghi pic, rate, obj_rate và danh sách giảng viên đầy đủ (không phụ thuộc hàm create_course
 //   có giữ các trường mới hay không). Nếu bước này lỗi thì khóa vẫn được tạo, kết quả trả detailsSaved = false để client cảnh báo.
+import { randomUUID } from 'node:crypto'
 import { COURSE_MENU_KEY } from '~/data/schemas/courseSchema'
 import { validateCoursePayload, courseNamePlan, quarterRange } from '~/data/transformers/courseRules'
 
@@ -63,7 +64,7 @@ export default defineEventHandler(async (event) => {
 
   // Ghi phần hàm create_course không nhận: PIC, các Rate đã chọn, giảng viên đầy đủ. Lỗi ở bước này không làm mất khóa đã tạo
   const rate = chosen[0]?.rate ?? null
-  const patch = { rate, obj_rate: chosen, obj_lecturer: lecturers, ...(pic ? { pic } : {}) }
+  const patch = { rate, obj_rate: chosen, obj_lecturer: lecturers.map((l) => ({ ...l, id: randomUUID(), created_by: email })), ...(pic ? { pic } : {}) }
   const { error: detailsError } = course?.id
     ? await useSupabaseAdmin(event).from('tbl_course').update(patch).eq('id', course.id)
     : { error: { message: 'create_course did not return the course id' } }

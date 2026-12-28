@@ -11,11 +11,19 @@ export const requireApplicantSession = async (event) => {
   return user
 }
 
-// Chỉ phiên sinh viên (role = 'student')
-export const requireStudentSession = async (event) => {
+// Phiên sinh viên, chưa cần đã chọn domain (dùng cho màn chọn domain)
+export const requireStudentAccount = async (event) => {
   const { user } = await requireUserSession(event)
   if (user?.role !== 'student' || !user?.email) {
     throw createError({ statusCode: 403, statusMessage: 'FORBIDDEN' })
   }
+  return user
+}
+
+// Phiên sinh viên đã chọn domain: mọi truy vấn sau đó chỉ thấy hồ sơ của domain này
+export const requireStudentSession = async (event) => {
+  const user = await requireStudentAccount(event)
+  if (typeof user.domain !== 'string') throw createError({ statusCode: 409, statusMessage: 'DOMAIN_REQUIRED' })
+  event.context.studentDomain = user.domain
   return user
 }

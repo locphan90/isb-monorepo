@@ -13,13 +13,11 @@ export default defineOAuthGoogleEventHandler({
     if (user.email_verified === false) return sendRedirect(event, '/login?error=no_email')
 
     try {
-      const { data, error } = await useSupabaseAdmin(event).rpc('get_student_self', { p_email: email })
-      if (error) {
-        if ((error.message || '').includes('EMAIL_DUPLICATED')) {
-          return sendRedirect(event, '/login?error=email_duplicated')
-        }
-        throw error
-      }
+      // Các hồ sơ đăng nhập được (mọi status sinh viên trừ đã xóa / thôi học)
+      const records = await rpcOrThrow(event, 'list_student_domains', { p_email: email })
+      const domains = [...new Set(records.map((r) => r.domain))]
+      // Hai hồ sơ trong cùng một domain: không biết chọn hồ sơ nào
+      if (records.length > domains.length) return sendRedirect(event, '/login?error=email_duplicated')
 
       // Lời mời đăng ký PRE-MBA (tbl_premba_invite). Với sinh viên, lỗi tra cứu chỉ ghi log: không chặn đăng nhập.
       const hasInvite = async () => {
@@ -28,10 +26,10 @@ export default defineOAuthGoogleEventHandler({
         return !!inv
       }
 
-      if (!data) {
+      if (!records.length) {
         // Không phải sinh viên: chỉ người được gửi link đăng ký PRE-MBA mới vào được, và chỉ thấy trang đăng ký
         if (await hasInvite()) {
-          await setUserSession(event, { user: { email, name: user.name, avatar: user.picture, role: 'premba' } })
+          await replaceUserSession(event, { user: { email, name: user.name, avatar: user.picture, role: 'premba' } })
           return sendRedirect(event, '/premba-register')
         }
         console.warn(`[Student Auth] Email ${email} not found in tbl_student.`)
@@ -45,21 +43,20 @@ export default defineOAuthGoogleEventHandler({
         console.warn('[Student Auth] PRE-MBA invite lookup failed:', e?.message || e)
       }
 
-      // Tạo/tìm folder Drive của sinh viên ngay khi đăng nhập (lỗi chỉ ghi log, không chặn đăng nhập).
-      // ID nằm trong session đã ký nên các API upload dùng lại mà không phải tạo lại.
-      const studentFolderId = await prepareStudentFolder(event, email)
-
-      await setUserSession(event, {
-        user: {
-          email,
-          name: user.name,
-          avatar: user.picture,
-          role: 'student',
-          mssv: data.mssv,
-          ...(prembaInvite ? { prembaInvite: true } : {}),
-          ...(studentFolderId ? { studentFolderId } : {}),
-        },
-      })
+      const account = {
+        email,
+        name: user.name,
+        avatar: user.picture,
+        role: 'student',
+        domains,
+        ...(prembaInvite ? { prembaInvite: true } : {}),
+      }
+      // Nhiều domain: để sinh viên chọn rồi mới vào
+      if (domains.length > 1) {
+        await replaceUserSession(event, { user: account })
+        return sendRedirect(event, '/select-domain')
+      }
+      await signInDomain(event, account, records[0])
       return sendRedirect(event, '/profile')
     } catch (err) {
       console.error('[Student Auth] Lookup failed:', err?.message || err)

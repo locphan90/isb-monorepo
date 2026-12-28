@@ -11,6 +11,9 @@ export const STUDENT_STATUS = {
   DELETED: '0-DELETED',
   CURRENT: '1-CURRENT',
   ENROLL: '1-ENROLL',
+  ONSHORE: '1-ONSHORE',
+  ONBOARD: '1-ONBOARD',
+  GRADUATING: '1-GRADUATING',
   DEFER: '2-DEFER',
   DROP: '3-DROP',
   GRAD: '4-GRAD',
@@ -26,13 +29,17 @@ export const PREMBA_STATUS = { PROSPECT: '6-PROSPECT', ACCEPTED: '6-ACCEPTED', O
 export const STATUS_LABELS = {
   '1-CURRENT': 'Current',
   '1-ENROLL': 'Enroll',
+  '1-ONSHORE': 'Onshore',
+  '1-ONBOARD': 'Onboard',
+  '1-GRADUATING': 'Graduating',
   '2-DEFER': 'Deferred',
   '3-DROP': 'Dropped',
-  '3-WITHDRAWAL': 'Withdrawal',
-  '3-EXPELLED': 'Withdrawal/Expelled',
-  '3-REJECTED': 'Withdrawal/Rejected',
+  '2-DEFER_INTAKE_DELAY': 'Intake delay',
+  '3-DROP_WITHDRAWAL': 'Withdrawal',
+  '3-DROP_EXPELLED': 'Expelled',
+  '3-DROP_INITIAL': 'Initial drop',
+  '3-DROP_INACTIVE': 'Inactive',
   '4-GRAD': 'Graduated',
-  '4-COMPLETED': 'Completed',
 }
 
 // Số nhóm của một status ('2-DEFER' -> 2); giá trị sai -> NaN

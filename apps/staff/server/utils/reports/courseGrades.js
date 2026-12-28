@@ -29,7 +29,7 @@ export const courseGrades = defineReport({
 
   // Điểm A1..A4 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
   // CourseTotal = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô đều trống thì để trống).
-  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống; sinh viên thuộc domain khác thì bị bỏ.
+  // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống; chỉ lấy điểm và hồ sơ đúng domain đang chọn.
   // KHÔNG viết chú thích (-- hoặc /* */) trong chuỗi SQL bên dưới: hàm run_report_query từ chối (REPORT_SQL_REJECTED).
   sql: `
     select
@@ -44,6 +44,7 @@ export const courseGrades = defineReport({
       ''                                                         as note
     from public.tbl_grade g
     left join public.tbl_student s on s.mssv = g.mssv and s.s_status <> 0
+      and upper(btrim(s.domain)) = upper(btrim(:student_domain))
     cross join lateral (
       select
         case when btrim(g.obj_json->'objResult'->>'A1') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A1')::numeric end as a1,
@@ -53,8 +54,7 @@ export const courseGrades = defineReport({
     ) n
     where g.course_id = (:course_id)::bigint
       and coalesce(g.i_status, 1) = 1
-      and not exists (select 1 from public.tbl_student o where o.mssv = g.mssv
-                        and upper(btrim(coalesce(o.domain, ''))) <> upper(btrim(:student_domain)))
+      and upper(btrim(g.domain)) = upper(btrim(:student_domain))
     order by g.mssv, g.id
   `,
 

@@ -52,7 +52,7 @@ export const courseStudents = defineReport({
   totalLabel: 'Tổng số sinh viên',
   orientation: 'landscape',
 
-  // Khóa phải còn dùng và thuộc domain của user (tbl_course không có cột domain nên suy từ mã môn)
+  // Khóa phải còn dùng và thuộc domain của user (cột tbl_course.domain)
   prepare: async ({ event, domains }, params) => {
     params.student_domain = await selectedDomain(event) // chỉ server đặt, client không gửi được
     const course = await loadActiveCourse(event, params.course_id)

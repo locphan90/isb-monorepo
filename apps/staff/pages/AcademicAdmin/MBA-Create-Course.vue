@@ -165,23 +165,31 @@
         {{ hasFilter ? 'No courses match your search.' : 'No active courses. Use the search to find past courses.' }}
       </p>
 
+      <div v-if="picked.length" class="bulk">
+        <span class="hint">{{ picked.length }} course(s) selected</span>
+        <PermBtn :menu-key="COURSE_MENU_KEY" :btn-key="COURSE_BUTTONS.LOCK_GRADES" label="Lock grades" size="small" variant="tonal" :loading="locking" @click="lockPicked(true)">Lock grades</PermBtn>
+        <PermBtn :menu-key="COURSE_MENU_KEY" :btn-key="COURSE_BUTTONS.LOCK_GRADES" label="Unlock grades" size="small" variant="tonal" :loading="locking" @click="lockPicked(false)">Unlock grades</PermBtn>
+      </div>
+
       <div v-if="visibleCourses.length" class="table-wrap">
         <table class="courses">
           <thead>
             <tr>
-              <th>Course</th><th>Subject</th><th>Period</th><th>PIC</th>
-              <th>Coef</th><th>Rate</th><th>Lecturers</th><th class="col-actions">Actions</th>
+              <th><input type="checkbox" aria-label="Select all courses" :checked="allPicked" @change="toggleAll"></th>
+              <th>Course</th><th>PIC</th>
+              <th>Coef</th><th>Lecturer</th><th class="num">NoOfStudent</th><th class="num">NoOfMark</th><th class="num">NoOfCheck</th><th class="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="c in visibleCourses" :key="c.id">
-              <td class="nowrap">{{ c.courseName }}</td>
-              <td>{{ c.subject }}</td>
-              <td class="nowrap">{{ c.startDate }} → {{ c.endDate }}</td>
+              <td><input v-model="picked" type="checkbox" :value="c.id" :aria-label="`Select ${c.courseName}`"></td>
+              <td class="nowrap">{{ c.courseName }} <span v-if="c.gradeLocked" title="Grades locked"><AppIcon name="mdiLock" :size="14" /></span></td>
               <td>{{ c.pic || '—' }}</td>
               <td>{{ c.coef ?? '—' }}</td>
-              <td class="nowrap">{{ courseRatesText(c) || '—' }}</td>
-              <td>{{ c.lecturers.length ? c.lecturers.map(l => l.name).join(', ') : '—' }}</td>
+              <td>{{ c.lecturers[0]?.name || '—' }}</td>
+              <td class="num">{{ c.students }}</td>
+              <td class="num">{{ c.marked }}</td>
+              <td class="num">{{ c.checked }}</td>
               <td class="col-actions">
                 <!-- Nút dạng icon (thứ tự: Edit, Students, Grades); rê chuột vào hiện tên nút. Bọc span để tooltip bám được vào PermBtn (nút bị ẩn do thiếu quyền thì span rỗng, không chiếm chỗ) -->
                 <v-tooltip text="Edit" location="top">
@@ -200,7 +208,7 @@
                     </span>
                   </template>
                 </v-tooltip>
-                <v-tooltip text="Students" location="top">
+                <!-- <v-tooltip text="Students" location="top">
                   <template #activator="{ props: tip }">
                     <span v-bind="tip" class="d-inline-block mr-1">
                       <PermBtn
@@ -215,7 +223,7 @@
                       ><AppIcon name="mdiAccountGroup" :size="18" /></PermBtn>
                     </span>
                   </template>
-                </v-tooltip>
+                </v-tooltip> -->
                 <v-tooltip text="Grades" location="top">
                   <template #activator="{ props: tip }">
                     <span v-bind="tip" class="d-inline-block mr-1">
@@ -300,6 +308,27 @@
                     </span>
                   </template>
                 </v-tooltip>
+                <v-tooltip text="Add cost" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block ml-1">
+                      <PermBtn :menu-key="COURSE_MENU_KEY" :btn-key="COURSE_BUTTONS.ADD_COST" label="Add cost" icon size="small" variant="tonal" aria-label="Add cost" @click="openCost(c)"><AppIcon name="mdiCashPlus" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Lock grades" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block ml-1">
+                      <PermBtn :menu-key="COURSE_MENU_KEY" :btn-key="COURSE_BUTTONS.LOCK_GRADES" label="Lock grades" icon size="small" variant="tonal" aria-label="Lock grades" @click="openLock(c)"><AppIcon name="mdiLockOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="Delete course" location="top">
+                  <template #activator="{ props: tip }">
+                    <span v-bind="tip" class="d-inline-block ml-1">
+                      <PermBtn :menu-key="COURSE_MENU_KEY" :btn-key="COURSE_BUTTONS.DELETE" label="Delete course" icon size="small" variant="tonal" color="error" aria-label="Delete course" @click="removeCourse(c)"><AppIcon name="mdiDeleteOutline" :size="18" /></PermBtn>
+                    </span>
+                  </template>
+                </v-tooltip>
               </td>
             </tr>
           </tbody>
@@ -317,15 +346,11 @@
             Rate {{ courseRatesText(editTarget) || 'not set' }}.
             The course name, subject, quarter and rate cannot be changed.
           </p>
-          <p class="hint edit-info">
-            Lecturer rates are chosen from the rates valid for this subject type and quarter (the same list as when creating a course).
-            <template v-if="editRatesFailed">Could not load that list, so only the rates saved with this course can be chosen.</template>
-          </p>
           <v-row>
-            <v-col cols="12" md="3">
+            <v-col cols="12" md="2">
               <v-text-field v-model.number="editForm.coef" type="number" step="0.1" min="0" label="Coefficient" />
             </v-col>
-            <v-col cols="12" md="6">
+            <v-col cols="12" md="5">
               <v-select
                 v-model="editForm.pic"
                 :items="editPicOptions"
@@ -334,14 +359,20 @@
                 no-data-text="No PIC configured for this domain"
               />
             </v-col>
+            <v-col cols="12" md="5">
+              <v-autocomplete
+                v-model="editForm.lecturers[0].lecturer"
+                :items="lecturerOptions"
+                item-title="name"
+                item-value="email"
+                return-object
+                label="Lecturer"
+                hint="Teaching hours, hourly rate and other costs are entered in Add cost."
+                persistent-hint
+                no-data-text="No lecturers yet. Add them in Lecturer Profile"
+              />
+            </v-col>
           </v-row>
-          <CourseLecturerRows
-            v-model="editForm.lecturers"
-            :options="lecturerOptions"
-            :defaults="editDefaults"
-            :rate-options="editRateOptions"
-            :rate-loading="editRatesLoading"
-          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -411,6 +442,9 @@
             {{ gradeResult.autoGraded.length }} grade(s) were calculated automatically from A1-A4
             <template v-if="!gradeResult.hasGradeColumn">(the file has no Grade column)</template>.
           </p>
+          <p v-if="gradeResult.locked?.length">
+            <b>Not imported because grades are locked:</b> {{ gradeResult.locked.join(', ') }}
+          </p>
           <ul v-if="gradeResult.skipped.length" class="import-skipped">
             <li v-for="s in gradeResult.skipped" :key="`${s.row}-${s.mssv}`">
               Row {{ s.row }}<template v-if="s.mssv"> ({{ s.mssv }})</template>: {{ s.reason }}
@@ -423,14 +457,20 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <CourseCostDialog v-model="costOpen" :course="costCourse" :domain="domain" :lecturer-options="lecturerOptions" @saved="loadCourses" />
+    <CourseLockDialog v-model="lockOpen" :course="lockCourse" :domain="domain" @saved="loadCourses" />
   </div>
 </template>
 
 <script setup>
+import CourseCostDialog from '~/components/Course/CourseCostDialog.vue'
+import { deleteCourseViaApi, setCourseLocks } from '~/data/repositories/courseRepository'
+import { courseErrorMessage } from '~/data/transformers/courseTransformer'
+import CourseLockDialog from '~/components/Course/CourseLockDialog.vue'
 import { COURSE_MENU_KEY, COURSE_BUTTONS, emptyCourseForm } from '~/data/schemas/courseSchema'
 import { EXAM_LIST_MAX_GROUPS, examListFileName } from '~/data/transformers/examListModel'
 import { markSheetFileName } from '~/data/transformers/markSheetModel'
-import { courseToEditForm, courseRatesText, courseDefaultRate, courseRateChoices } from '~/data/transformers/courseTransformer'
+import { courseToEditForm, courseRatesText } from '~/data/transformers/courseTransformer'
 import { buildQuarterOptions, formatAmount } from '~/data/transformers/subjectTransformer'
 import {
   courseNamePlan, previewCourseName, quarterRange, courseInQuarter, rateHint, isProgramNaming, knownPrograms, resolveProgram,
@@ -439,7 +479,7 @@ import {
 
 definePageMeta({ title: 'Create Course — Academic Admin' })
 
-const { fetchSubjects, fetchCourseNames, fetchRates, fetchEditRates, fetchPics, createCourse, fetchCourses, updateCourse, importGrades } = useCourseData()
+const { fetchSubjects, fetchCourseNames, fetchRates, fetchPics, createCourse, fetchCourses, updateCourse, importGrades } = useCourseData()
 const { fetchLecturers } = useLecturerData()
 const snackbar = useSnackbarStore()
 const { user } = storeToRefs(useUserStore())
@@ -671,6 +711,7 @@ const onGradeFile = async (event) => {
     const res = await importGrades(c.id, file)
     gradeResult.value = res
     gradeResultOpen.value = true
+    loadCourses() // cập nhật NoOfMark
     snackbar.trigger({
       message: `Imported grades for ${res.updated} student(s), ${res.skipped.length} row(s) skipped.`,
       color: res.updated > 0 && !res.skipped.length ? 'success' : 'warning'
@@ -741,20 +782,7 @@ const visibleCourses = computed(() => {
 const editDialog = ref(false)
 const editTarget = ref(null)
 const editForm = reactive({ coef: 1, pic: '', lecturers: [] })
-// Mặc định cho dòng giảng viên mới trong hộp thoại sửa: Rate đầu tiên của khóa, ngày đầu / cuối của khóa
-const editDefaults = computed(() => ({
-  cost_up: courseDefaultRate(editTarget.value),
-  start_date: editTarget.value?.startDate || '',
-  end_date: editTarget.value?.endDate || ''
-}))
 const savingEdit = ref(false)
-// Rate để chọn cho giảng viên: Rate hợp lệ của loại môn + quý của khóa (cùng danh sách với form tạo khóa), tải khi mở hộp thoại Edit;
-// trong lúc tải (hoặc tải lỗi) chỉ có các Rate đã chụp lúc tạo khóa
-const editValidRates = ref([])
-const editRatesLoading = ref(false)
-const editRatesFailed = ref(false)
-let editRatesRequest = 0
-const editRateOptions = computed(() => courseRateChoices(editTarget.value, editValidRates.value))
 // PIC hiện tại của khóa có thể không còn trong danh sách của domain: vẫn hiện để không bị mất khi xem
 const editPicOptions = computed(() => {
   const cur = editTarget.value?.pic
@@ -765,16 +793,6 @@ async function openEdit(c) {
   editTarget.value = c
   Object.assign(editForm, courseToEditForm(c))
   editDialog.value = true
-
-  const id = ++editRatesRequest
-  editValidRates.value = []
-  editRatesFailed.value = false
-  editRatesLoading.value = true
-  const info = await fetchEditRates(c.id, domain.value)
-  if (id !== editRatesRequest) return // đã mở khóa khác
-  editRatesLoading.value = false
-  if (info.error) editRatesFailed.value = true
-  else editValidRates.value = info.rates || []
 }
 
 async function saveEdit() {
@@ -790,6 +808,54 @@ async function saveEdit() {
     savingEdit.value = false
   }
 }
+
+// ── Add Cost ────────────────────────────────────────────────────────────────
+const costOpen = ref(false)
+const costCourse = ref(null)
+const openCost = (c) => {
+  costCourse.value = c
+  costOpen.value = true
+}
+
+// ── Xóa khóa chưa có học viên ───────────────────────────────────────────────
+async function removeCourse(c) {
+  if (!confirm(`Delete course ${c.courseName}? Only a course without students can be deleted.`)) return
+  try {
+    await deleteCourseViaApi(c.id, domain.value)
+    snackbar.trigger({ message: `Course ${c.courseName} deleted.`, color: 'success' })
+    await loadCourses()
+  } catch (e) {
+    snackbar.trigger({ message: courseErrorMessage(e), color: 'error' })
+  }
+}
+
+// ── Khóa điểm: từng khóa (hộp thoại) hoặc nhiều / toàn bộ khóa đã chọn ────────
+const lockOpen = ref(false)
+const lockCourse = ref(null)
+const openLock = (c) => {
+  lockCourse.value = c
+  lockOpen.value = true
+}
+const picked = ref([])
+const locking = ref(false)
+const allPicked = computed(() => !!visibleCourses.value.length && visibleCourses.value.every(c => picked.value.includes(c.id)))
+const toggleAll = (ev) => { picked.value = ev.target.checked ? visibleCourses.value.map(c => c.id) : [] }
+async function lockPicked(locked) {
+  // chỉ các khóa đang hiện trên lưới
+  const ids = visibleCourses.value.map(c => c.id).filter(id => picked.value.includes(id))
+  if (!ids.length || !confirm(`${locked ? 'Lock' : 'Unlock'} grades of ${ids.length} course(s)?`)) return
+  locking.value = true
+  try {
+    await setCourseLocks({ domain: domain.value, courseIds: ids, locked })
+    picked.value = []
+    await loadCourses()
+  } catch (e) {
+    snackbar.trigger({ message: courseErrorMessage(e), color: 'error' })
+  } finally {
+    locking.value = false
+  }
+}
+watch(domain, () => { picked.value = [] })
 
 async function create() {
   saving.value = true
@@ -863,7 +929,9 @@ table.courses th {
 }
 table.courses td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
 .nowrap { white-space: nowrap; }
+table.courses th.num, table.courses td.num { text-align: right; }
 .col-actions { white-space: nowrap; text-align: right; }
+.bulk { display: flex; align-items: center; gap: 0.5rem; }
 
 .status { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .status.running { background: #dcfce7; color: #166534; }

@@ -14,8 +14,8 @@
 <template>
   <div>
     <div class="section-head">
-      <span class="label">Lecturers / teaching assistants</span>
-      <v-btn variant="tonal" @click="add">Add lecturer</v-btn>
+      <span class="label">{{ single ? 'Lecturer' : 'Lecturers / teaching assistants' }}</span>
+      <v-btn v-if="!single" variant="tonal" @click="add">Add lecturer</v-btn>
     </div>
 
     <div v-for="(l, i) in modelValue" :key="i" class="lecturer-card">
@@ -28,6 +28,7 @@
             item-title="name"
             item-value="email"
             return-object
+            :disabled="lockLecturer"
             label="Lecturer"
             no-data-text="No lecturers yet. Add them in Lecturer Profile"
           />
@@ -52,7 +53,7 @@
           <v-text-field v-model.number="l.cost_qty" type="number" min="0" step="0.5" label="Teaching hours" />
         </div>
         <div class="c-sessions"><v-text-field v-model.number="l.noofsection" type="number" min="0" label="Sessions" /></div>
-        <div class="c-remove">
+        <div v-if="!single" class="c-remove">
           <v-btn size="small" variant="text" color="error" :disabled="modelValue.length === 1" @click="remove(i)">Remove</v-btn>
         </div>
       </div>
@@ -64,7 +65,7 @@
       </v-row>
 
       <!-- Chi phí khác trả cho giảng viên (ngoài lương dạy): Per Diem, Air Ticket, Other -->
-      <div class="costs">
+      <div v-if="!single" class="costs">
         <div class="costs-head">
           <span class="hint">Other costs</span>
           <v-btn
@@ -103,7 +104,9 @@ const props = defineProps({
   options: { type: Array, default: () => [] }, // [{ email, name }]
   defaults: { type: Object, default: () => ({}) }, // { cost_up, start_date, end_date } cho dòng mới
   rateOptions: { type: Array, default: () => [] }, // [{ rate, note }] các mức Rate để chọn
-  rateLoading: { type: Boolean, default: false }
+  rateLoading: { type: Boolean, default: false },
+  lockLecturer: { type: Boolean, default: false }, // không cho đổi người (giảng viên đầu tiên đổi ở Edit)
+  single: { type: Boolean, default: false } // chỉ một giảng viên, không nhập chi phí (chi phí ở Add Cost)
 })
 const emit = defineEmits(['update:modelValue'])
 

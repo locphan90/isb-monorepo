@@ -85,6 +85,7 @@ export const buildGradeImport = (rows) => {
 
 // Lỗi từ /api/course/import-grades -> câu tiếng Anh cho snackbar. COURSE_MISMATCH kèm tên khóa trong file (e.data.data.fileCourse).
 const ERROR_MESSAGES = {
+  COURSE_LOCKED: 'The grades of this course are locked. Nothing was imported.',
   FILE_REQUIRED: 'Please choose an Excel file (.xlsx).',
   FILE_TYPE_INVALID: 'The file must be an Excel file (.xlsx), exported from the MarkSheet button.',
   FILE_TOO_LARGE: 'The file is too large.',

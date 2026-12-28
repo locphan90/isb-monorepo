@@ -59,6 +59,8 @@ export const menuItems = [
       // Pre-Offer Manager có danh sách riêng (cột cố định, API /api/pre-offer) nên KHÔNG đánh dấu studentList
       // (không cần cấu hình Student Data Display).
       { key: 'admission-pre-offer', label: 'Pre-Offer Manager', icon: 'mdiAccountClock', path: '/Admission/Pre-Offer-List' },
+      // TẠM (demo dữ liệu cũ EAP): xóa dòng này khi bỏ Import Grade
+      { key: 'admission-import-grade', label: 'Import Grade', icon: 'mdiFileUpload', path: '/Admission/Import-Grade', domain: 'EAP' },
     ],
   },
   // Giữ key cũ `registrar-student-list` (pages/Registrar/*, studentActions.js, quyền đã cấp và cấu hình hiển thị dữ liệu đều dùng key này).
