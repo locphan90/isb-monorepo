@@ -15,11 +15,17 @@ const MBA_FILTERS = [
   { key: 'incomplete_dossier', label: 'Incomplete Dossier' },
   { key: 'failed', label: 'Failed' },
   { key: 'pre_mba_required', label: 'Pre MBA Required' },
+  { key: 'hemis', label: 'HEMIS', disabled: true },
+]
+
+const EAP_FILTERS = [
+  { key: 'current', label: 'Current' }, // status nhóm 1
+  { key: 'non_current', label: 'Non Current' }, // nhóm 2, 3, 4 (Defer, Drop, Graduated...)
 ]
 
 // { [menuKey]: { [DOMAIN]: [filter] } }
 export const STUDENT_LIST_FILTERS = {
-  'student-advisor': { MBA: MBA_FILTERS },
+  'student-advisor': { MBA: MBA_FILTERS, EAP: EAP_FILTERS },
 }
 
 // Menu / domain chưa khai -> [] (không hiện ô filter)
