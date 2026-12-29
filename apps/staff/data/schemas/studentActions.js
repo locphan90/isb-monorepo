@@ -46,7 +46,7 @@ export const studentActionDefs = {
     label: 'Change Status',
     icon: 'mdiAccountSwitchOutline',
     modal: 'changeStatus', // ChangeStatusModal.vue (status theo domain khai ở studentStatusChange.js)
-    groups: STUDENT_GROUPS,
+    groups: STUDENT_GROUPS, // nhóm không được đổi status vẫn mở được để xem lịch sử (canChangeStatus)
   },
   view_payment: {
     label: 'View Payment Status',

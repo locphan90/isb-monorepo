@@ -4,6 +4,8 @@
 //   toRequired: true -> bắt buộc nhập To date
 // Lịch sử lưu ở obj_json.StatusHistory (mảng, mới nhất nằm cuối).
 
+import { statusGroup, STATUS_GROUP } from './studentStatus.js'
+
 const DEFAULT_OPTIONS = [
   { value: '3-DROP', label: 'DROP' },
   { value: '1-ONSHORE', label: 'ONSHORE' },
@@ -17,6 +19,10 @@ export const STATUS_CHANGE_OPTIONS = {
 }
 
 export const REASON_MAX = 1000
+
+// Chỉ đổi status cho sinh viên đang học (mọi status 1-*) hoặc bảo lưu; status khác chỉ xem lịch sử
+export const canChangeStatus = (status) =>
+  [STATUS_GROUP.CURRENT, STATUS_GROUP.DEFER].includes(statusGroup(status))
 
 export const getStatusChangeOptions = (domain) =>
   STATUS_CHANGE_OPTIONS[String(domain ?? '').trim().toUpperCase()] ?? []

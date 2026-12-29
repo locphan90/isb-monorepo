@@ -11,7 +11,8 @@
         <p v-if="loading">Loading...</p>
         <template v-else-if="loaded">
           <p v-if="!options.length">Change Status is not set up for this domain.</p>
-          <div v-else class="fields edit-grid native-fields">
+          <p v-else-if="!canChange" class="view-only">View history only. Status can be changed for Current or Defer students only.</p>
+          <div v-else class="fields">
             <v-text-field v-model="form.requestDate" type="date" label="Request date" density="compact" hide-details />
             <v-select v-model="form.newStatus" :items="options" item-title="label" item-value="value" label="New status" density="compact" hide-details />
             <v-text-field v-model="form.fromDate" type="date" label="From date" density="compact" hide-details />
@@ -44,7 +45,7 @@
       </v-card-text>
       <v-card-actions>
         <v-spacer />
-        <v-btn v-if="loaded && options.length" color="primary" :loading="saving" @click="save">Save</v-btn>
+        <v-btn v-if="loaded && options.length && canChange" color="primary" :loading="saving" @click="save">Save</v-btn>
         <v-btn @click="emit('update:modelValue', false)">Close</v-btn>
       </v-card-actions>
     </v-card>
@@ -53,7 +54,7 @@
 
 <script setup>
 import { fetchStatusHistory, changeStudentStatus } from '~/data/repositories/studentRepository.js'
-import { getStatusChangeOptions, buildStatusChange, REASON_MAX } from '~/data/schemas/studentStatusChange.js'
+import { getStatusChangeOptions, buildStatusChange, canChangeStatus, REASON_MAX } from '~/data/schemas/studentStatusChange.js'
 import { statusLabel } from '~/data/schemas/studentStatus.js'
 
 const props = defineProps({
@@ -76,6 +77,7 @@ const history = ref([]) // mới nhất lên đầu
 const form = reactive({})
 
 const options = computed(() => getStatusChangeOptions(domain.value))
+const canChange = computed(() => canChangeStatus(currentStatus.value))
 const selected = computed(() => options.value.find((o) => o.value === form.newStatus))
 
 // yyyy-mm-dd -> dd/mm/yyyy
@@ -154,6 +156,7 @@ async function save() {
 .full { grid-column: 1 / -1; }
 .error-text { color: #dc2626; margin-top: 8px; }
 .muted { color: #94a3b8; }
+.view-only { padding: 8px 12px; background: #fef3c7; color: #92400e; border-radius: 6px; font-size: 0.85rem; }
 .history-title {
   margin: 28px 0 10px;
   padding-top: 18px;

@@ -75,3 +75,7 @@ export async function fetchCourseLocks(id, domain) {
 export async function setCourseLocks(body) {
   return await $fetch('/api/course/locks', { method: 'POST', body })
 }
+
+// File Excel Progress của một quý (Blob)
+export const downloadCourseProgress = (domain, quarter) =>
+  $fetch('/api/course/progress-export', { method: 'POST', body: { domain, quarter }, responseType: 'blob' })

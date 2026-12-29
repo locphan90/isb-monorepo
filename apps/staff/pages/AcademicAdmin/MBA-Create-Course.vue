@@ -157,6 +157,16 @@
             clearable
             class="search-quarter"
           />
+          <!-- Xuất Excel Progress của quý đang chọn ở ô Quarter -->
+          <PermBtn
+            :menu-key="COURSE_MENU_KEY"
+            :btn-key="COURSE_BUTTONS.PROGRESS"
+            label="Progress"
+            variant="tonal"
+            :disabled="!searchQuarter"
+            :loading="progressLoading"
+            @click="downloadProgress"
+          >Progress</PermBtn>
         </div>
       </div>
 
@@ -464,7 +474,7 @@
 
 <script setup>
 import CourseCostDialog from '~/components/Course/CourseCostDialog.vue'
-import { deleteCourseViaApi, setCourseLocks } from '~/data/repositories/courseRepository'
+import { deleteCourseViaApi, setCourseLocks, downloadCourseProgress } from '~/data/repositories/courseRepository'
 import { courseErrorMessage } from '~/data/transformers/courseTransformer'
 import CourseLockDialog from '~/components/Course/CourseLockDialog.vue'
 import { COURSE_MENU_KEY, COURSE_BUTTONS, emptyCourseForm } from '~/data/schemas/courseSchema'
@@ -752,6 +762,31 @@ const searchQuarter = ref('') // lọc theo quý 'YYYYQn'; '' = mọi quý
 const searchQuarterOptions = buildQuarterOptions(`${Number(today.slice(0, 4)) - 3}${today.slice(4)}`, 20).reverse()
 // Đang tìm (có chữ hoặc có chọn quý): lấy cả khóa đã kết thúc; không tìm thì chỉ khóa chưa kết thúc
 const hasFilter = computed(() => !!(search.value || '').trim() || !!searchQuarter.value)
+
+// ── Progress: file Excel theo quý đang chọn ────────────────────────────────
+const progressLoading = ref(false)
+async function downloadProgress() {
+  const quarter = searchQuarter.value
+  if (!quarter) return
+  progressLoading.value = true
+  try {
+    const url = URL.createObjectURL(await downloadCourseProgress(domain.value, quarter))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `Progress_${domain.value}_${quarter}.xlsx`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (e) {
+    // Lỗi của request tải file trả về dạng Blob nên đọc lại để lấy thông báo
+    const body = e?.data instanceof Blob ? await e.data.text().then(JSON.parse).catch(() => null) : e?.data
+    const message = String(body?.statusMessage || '').replace(/^INVALID:\s*/, '')
+    snackbar.trigger({ message: message || 'Failed to create the progress report.', color: 'error' })
+  } finally {
+    progressLoading.value = false
+  }
+}
 
 let courseListRequest = 0
 async function loadCourses() {
