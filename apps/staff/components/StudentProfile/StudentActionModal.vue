@@ -44,6 +44,15 @@
     @saved="emit('saved')"
   />
 
+  <!-- Update English Test (Student Advisor) -->
+  <EnglishTestModal
+    :model-value="modelValue && type === 'englishTest'"
+    :student="type === 'englishTest' ? student : null"
+    :menu-key="menuKey"
+    @update:model-value="onDialogUpdate"
+    @saved="emit('saved')"
+  />
+
   <!-- Print (Student Advisor): danh sách mẫu in PDF -->
   <PrintDocumentsModal
     :model-value="modelValue && type === 'print'"
@@ -52,7 +61,7 @@
     @update:model-value="onDialogUpdate"
   />
 
-  <v-dialog :model-value="modelValue && type !== 'print' && type !== 'grades' && type !== 'editApplication' && type !== 'convertToStudent' && type !== 'changeStatus'" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
+  <v-dialog :model-value="modelValue && type !== 'englishTest' && type !== 'print' && type !== 'grades' && type !== 'editApplication' && type !== 'convertToStudent' && type !== 'changeStatus'" :max-width="type === 'edit' ? 900 : 600" @update:model-value="onDialogUpdate">
     <v-card v-if="student">
       <v-card-title>{{ title }}</v-card-title>
       <v-card-text :class="{ 'scrollable-content': type === 'edit' }">

@@ -5,7 +5,12 @@ import {
 } from '../schemas/subjectSchema.js'
 
 const str = (v) => String(v ?? '').trim()
-const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
+// Ngày 'YYYY-MM-DD' có thật (loại cả ngày như 2026-02-30)
+export const isDate = (v) => {
+  if (!/^(19|20)\d{2}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
+}
 
 // Quý dạng 'YYYYQn' (n = 1..4). So sánh chuỗi cho kết quả đúng thứ tự thời gian
 export const isQuarter = (v) => /^\d{4}Q[1-4]$/.test(v)
@@ -82,14 +87,14 @@ export const validateFeePeriods = (periods) => {
     }
     const from = str(p.ValidFrom)
     const thru = str(p.ValidThru)
-    if (!isQuarter(from)) return `Period ${n}: please select Valid From.`
-    if (thru && !isQuarter(thru)) return `Period ${n}: Valid Thru is not a valid quarter.`
+    if (!isDate(from)) return `Period ${n}: please enter a valid Valid From date.`
+    if (thru && !isDate(thru)) return `Period ${n}: Valid Thru is not a valid date.`
     if (thru && thru <= from) return `Period ${n}: Valid Thru must be later than Valid From.`
   }
-  // Các giai đoạn không được chồng nhau (quý cuối tính là còn hiệu lực)
+  // Các giai đoạn không được chồng nhau (ngày Valid Thru vẫn tính là còn hiệu lực)
   const sorted = normalizeFeePeriods(periods)
   for (let i = 1; i < sorted.length; i++) {
-    const prevEnd = sorted[i - 1].ValidThru || '9999Q4' // ValidThru trống = kéo dài vô hạn
+    const prevEnd = sorted[i - 1].ValidThru || '9999-12-31' // ValidThru trống = kéo dài vô hạn
     if (sorted[i].ValidFrom <= prevEnd) return 'Fee periods must not overlap.'
   }
   return ''
@@ -106,8 +111,14 @@ export const normalizeFeePeriods = (periods = []) =>
     }))
     .sort((a, b) => a.ValidFrom.localeCompare(b.ValidFrom))
 
-// Giá trị cũ dạng ngày 'YYYY-MM-DD' (bản trước khi chuyển sang quý) được đổi sang quý khi mở form
-const toQuarterValue = (v) => (isDate(str(v)) ? quarterOfDate(str(v)) : str(v))
+// Giá trị cũ dạng quý 'YYYYQn' -> ngày: Valid From = ngày đầu quý, Valid Thru = ngày cuối quý.
+// Cùng quy tắc với sql/20270104_subject_fee_dates.sql, để form vẫn đúng khi chưa chạy đồng bộ
+const QUARTER_START = ['01-01', '04-01', '07-01', '10-01']
+const QUARTER_END = ['03-31', '06-30', '09-30', '12-31']
+const toDateValue = (v, bounds) => (isQuarter(str(v)) ? `${str(v).slice(0, 4)}-${bounds[Number(str(v).slice(5)) - 1]}` : str(v))
+// Dùng chung cho mọi form có Valid From / Valid Thru (học phí và các form Rate)
+export const toFromDate = (v) => toDateValue(v, QUARTER_START)
+export const toThruDate = (v) => toDateValue(v, QUARTER_END)
 
 // arr_json từ DB -> dữ liệu form (dữ liệu cũ không phải mảng thì coi như chưa có giai đoạn nào)
 export const toFeeForm = (arr) =>
@@ -115,8 +126,8 @@ export const toFeeForm = (arr) =>
     ? arr.map((p) => ({
         Fee: p?.Fee ?? null,
         RetakeFee: p?.RetakeFee ?? null,
-        ValidFrom: toQuarterValue(p?.ValidFrom),
-        ValidThru: toQuarterValue(p?.ValidThru),
+        ValidFrom: toDateValue(p?.ValidFrom, QUARTER_START),
+        ValidThru: toDateValue(p?.ValidThru, QUARTER_END),
       }))
     : []
 
@@ -135,14 +146,12 @@ export const toSubjectRow = (r) => ({
 
 export const formatAmount = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('en-US') : '')
 
-// Giai đoạn đang hiệu lực ở quý chứa hôm nay (today = 'YYYY-MM-DD'), dùng để hiện nhanh học phí trong danh sách
-export const currentFeePeriod = (fees, today) => {
-  const q = quarterOfDate(today)
-  return toFeeForm(fees)
-    .filter((p) => isQuarter(p.ValidFrom))
+// Giai đoạn đang hiệu lực vào ngày hôm nay (today = 'YYYY-MM-DD'), dùng để hiện nhanh học phí trong danh sách
+export const currentFeePeriod = (fees, today) =>
+  toFeeForm(fees)
+    .filter((p) => isDate(p.ValidFrom))
     .sort((a, b) => a.ValidFrom.localeCompare(b.ValidFrom))
-    .find((p) => p.ValidFrom <= q && (!p.ValidThru || p.ValidThru >= q)) || null
-}
+    .find((p) => p.ValidFrom <= today && (!p.ValidThru || p.ValidThru >= today)) || null
 
 const ERROR_MESSAGES = {
   SUBJECT_DUPLICATED: 'This subject code already exists for this program.',

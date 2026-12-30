@@ -29,8 +29,8 @@ export const SUBJECT_TEXT_MAX = 200
 export const SUBJECT_MAX_FEE_PERIODS = 50
 export const SUBJECT_MAX_AMOUNT = 1e12
 
-// Valid From / Valid Thru lưu dạng quý 'YYYYQn' (vd '2026Q4'), không lưu ngày cụ thể.
-// Ô chọn liệt kê từ quý hiện tại, đủ 2 năm (8 quý).
+// Học phí: Valid From / Valid Thru lưu dạng ngày 'YYYY-MM-DD' (dữ liệu cũ dạng quý: xem sql/20270104_subject_fee_dates.sql).
+// Số quý mặc định của ô chọn quý (các form Rate, Create Course): từ quý hiện tại, đủ 2 năm.
 export const FEE_QUARTER_OPTIONS_COUNT = 8
 
 export const emptySubjectForm = () => ({
@@ -43,5 +43,5 @@ export const emptySubjectForm = () => ({
   prg: null, // null (không phải '') để nhãn ô Program nằm trong ô khi chưa chọn
 })
 
-// Một giai đoạn học phí: ValidFrom/ValidThru là quý 'YYYYQn'; ValidThru '' = chưa có quý kết thúc
+// Một giai đoạn học phí: ValidFrom/ValidThru là ngày 'YYYY-MM-DD'; ValidThru '' = chưa có ngày kết thúc
 export const emptyFeePeriod = () => ({ Fee: null, RetakeFee: null, ValidFrom: '', ValidThru: '' })

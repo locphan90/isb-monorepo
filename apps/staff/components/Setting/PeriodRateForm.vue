@@ -1,7 +1,7 @@
 <!--
   Form dùng chung cho Setting > Corporate Rate và Setting > License Fee (giống form Rates).
   Prop `kind`: khóa trong PERIOD_RATE_KINDS ('corporateRate' | 'licenseFee'), quyết định danh sách Rate Type, menu phân quyền và API.
-  Mỗi dòng là một giai đoạn (Valid From / Valid Thru dạng quý, vd 2026Q4); cùng Rate Type các giai đoạn không chồng nhau.
+  Mỗi dòng là một giai đoạn (Valid From / Valid Thru dạng ngày); cùng Rate Type các giai đoạn không chồng nhau.
   Domain = domain đang chọn của user; dữ liệu đi qua server (kiểm tra quyền menu + nút save/delete và domain của user).
 -->
 <template>
@@ -11,12 +11,12 @@
       <v-row>
         <v-col cols="12" md="3"><v-select v-model="form.rateType" :items="cfg.rateTypes" label="Rate type" /></v-col>
         <v-col cols="12" md="3"><v-text-field v-model.number="form.rate" type="number" min="0" label="Rate" /></v-col>
-        <v-col cols="6" md="3"><v-select v-model="form.validFrom" :items="quarterOptions" label="Valid From" /></v-col>
-        <v-col cols="6" md="3"><v-select v-model="form.validThru" :items="thruOptions" label="Valid Thru" clearable /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="form.validFrom" type="date" label="Valid From" /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="form.validThru" type="date" :min="form.validFrom || undefined" label="Valid Thru" clearable /></v-col>
       </v-row>
 
       <p class="hint">
-        Periods are quarters (e.g. 2026Q4). Valid Thru must be later than Valid From; leave it empty if there is no end yet.
+        Valid Thru must be later than Valid From; leave it empty if there is no end yet.
         Periods of the same rate type must not overlap.
       </p>
 
@@ -99,7 +99,6 @@
 <script setup>
 import { PERIOD_RATE_KINDS, PERIOD_RATE_BUTTONS, emptyPeriodRateForm } from '~/data/schemas/periodRateSchema'
 import { formatAmount, periodRateStatus } from '~/data/transformers/periodRateTransformer'
-import { buildQuarterOptions } from '~/data/transformers/subjectTransformer'
 
 const props = defineProps({
   kind: { type: String, required: true, validator: (v) => v in PERIOD_RATE_KINDS },
@@ -121,13 +120,6 @@ const saving = ref(false)
 
 // "Hôm nay" theo giờ Việt Nam, dạng YYYY-MM-DD
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
-
-// Quý để chọn: từ quý hiện tại, đủ 2 năm; Valid Thru chỉ cho chọn quý sau Valid From
-const quarterOptions = buildQuarterOptions(today)
-const thruOptions = computed(() => quarterOptions.filter((q) => !form.validFrom || q > form.validFrom))
-watch(() => form.validFrom, (from) => {
-  if (form.validThru && from && form.validThru <= from) form.validThru = ''
-})
 
 const clearForm = () => Object.assign(form, emptyPeriodRateForm())
 

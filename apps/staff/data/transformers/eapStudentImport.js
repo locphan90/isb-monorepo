@@ -120,7 +120,7 @@ const sortAttempts = (list) => [...new Map(list.map((a) => [`${attemptKey(a)}|${
   .sort((a, b) => String(a.EngTestDate || '').localeCompare(String(b.EngTestDate || '')))
 
 // History chỉ chứa các lần thi KHÁC điểm hiện tại (điểm hiện tại đã nằm ngay trong objEng)
-const toHistory = (attempts, current) => sortAttempts(attempts.filter((a) => a?.EnglishTest
+export const toHistory = (attempts, current) => sortAttempts(attempts.filter((a) => a?.EnglishTest
   && !(attemptKey(a) === attemptKey(current) && a.EnglishLevel === current.EnglishLevel)))
 
 // row = { mssv, fullName, ... } (khóa theo EAP_COLUMNS), today = 'YYYY-MM-DD'

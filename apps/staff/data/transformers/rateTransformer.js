@@ -1,7 +1,7 @@
 // Hàm thuần cho form Rate: không đụng Vue / Supabase (dùng cả ở trình duyệt và server)
 // Các giai đoạn Rate được phép trùng nhau (cùng loại môn, cùng Valid From / Valid Thru vẫn nhập được): không kiểm tra trùng / chồng.
 import { RATE_SUBJECT_TYPES, RATE_MAX_AMOUNT } from '../schemas/rateSchema.js'
-import { isQuarter, quarterOfDate } from './subjectTransformer.js'
+import { isDate, toFromDate, toThruDate } from './subjectTransformer.js'
 
 const str = (v) => String(v ?? '').trim()
 
@@ -12,8 +12,8 @@ export const validateRateForm = (f) => {
   if (!Number.isFinite(rate) || rate < 0 || rate > RATE_MAX_AMOUNT) return 'Rate must be a number of 0 or more.'
   const from = str(f.validFrom)
   const thru = str(f.validThru)
-  if (!isQuarter(from)) return 'Please select Valid From.'
-  if (thru && !isQuarter(thru)) return 'Valid Thru is not a valid quarter.'
+  if (!isDate(from)) return 'Please enter a valid Valid From date.'
+  if (thru && !isDate(thru)) return 'Valid Thru is not a valid date.'
   if (thru && thru <= from) return 'Valid Thru must be later than Valid From.'
   return ''
 }
@@ -32,15 +32,14 @@ export const toRateRow = (r) => ({
   domain: r.objJson?.Domain || '',
   subjectType: r.objJson?.SubjectType || '',
   rate: r.objJson?.Rate ?? null,
-  validFrom: r.objJson?.ValidFrom || '',
-  validThru: r.objJson?.ValidThru || '',
+  validFrom: toFromDate(r.objJson?.ValidFrom),
+  validThru: toThruDate(r.objJson?.ValidThru),
 })
 
-// Trạng thái so với quý chứa hôm nay (today = 'YYYY-MM-DD')
+// Trạng thái so với hôm nay (today = 'YYYY-MM-DD')
 export const rateStatus = (row, today) => {
-  const q = quarterOfDate(today)
-  if (row.validFrom > q) return 'Upcoming'
-  if (row.validThru && row.validThru < q) return 'Expired'
+  if (row.validFrom > today) return 'Upcoming'
+  if (row.validThru && row.validThru < today) return 'Expired'
   return 'Current'
 }
 

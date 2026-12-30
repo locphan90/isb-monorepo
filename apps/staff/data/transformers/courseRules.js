@@ -1,6 +1,6 @@
 // Quy tắc tạo khóa học (hàm thuần: không đụng Vue / Supabase). Dùng cả ở trình duyệt (xem trước, kiểm tra)
 // lẫn server (kiểm tra lại, dựng tên) nên import tương đối PHẢI có đuôi .js.
-import { isQuarter } from './subjectTransformer.js'
+import { isQuarter, toFromDate, toThruDate } from './subjectTransformer.js'
 import {
   COURSE_LECTURER_ROLES, COURSE_INDIVIDUAL_PAYMENT, COURSE_COST_TYPES, COURSE_COST_UNITS, COURSE_MAX_OTHER_COSTS,
   COURSE_COEF_BY_SUBJECT, COURSE_DEFAULT_COEF,
@@ -272,24 +272,27 @@ export const nextCourseRate = (previous, next, currentRate = null) => {
 export const validateCourseUpdate = (p) => checkCoef(p.coef) || checkPic(p.pic) || checkLecturers(p.lecturers)
 
 // Rate hợp lệ của một môn tại một quý, lấy từ danh sách Rate của domain (list_rates: [{ id, objJson }]).
-// Hợp lệ = đúng loại môn và quý nằm trong [ValidFrom, ValidThru] (quý cuối tính là còn hiệu lực, ValidThru trống = chưa kết thúc).
+// Hợp lệ = đúng loại môn và khoảng [ValidFrom, ValidThru] có ít nhất một ngày nằm trong quý (ValidThru trống = chưa kết thúc).
+// Phải cùng quy tắc với hàm SQL find_rate (sql/20270105_rate_dates.sql).
 // Các giai đoạn được phép trùng nhau nên có thể trả về nhiều Rate; sắp ValidFrom mới nhất trước, rồi Rate cao trước.
 export const matchingRates = (rows, subjectType, quarter) => {
   const type = str(subjectType)
   const q = str(quarter)
   if (!type || !isQuarter(q)) return []
+  const { start, end } = quarterRange(q)
   return (Array.isArray(rows) ? rows : [])
     .filter((r) => {
       const o = r?.objJson || {}
-      const thru = str(o.ValidThru)
-      return o.SubjectType === type && str(o.ValidFrom) <= q && (!thru || q <= thru) && Number.isFinite(Number(o.Rate)) && Number(r.id) > 0
+      const from = toFromDate(o.ValidFrom)
+      const thru = toThruDate(o.ValidThru)
+      return o.SubjectType === type && from !== '' && from <= end && (!thru || thru >= start) && Number.isFinite(Number(o.Rate)) && Number(r.id) > 0
     })
     .map((r) => ({
       id: Number(r.id),
       subjectType: type,
       rate: Number(r.objJson.Rate),
-      validFrom: str(r.objJson.ValidFrom),
-      validThru: str(r.objJson.ValidThru)
+      validFrom: toFromDate(r.objJson.ValidFrom),
+      validThru: toThruDate(r.objJson.ValidThru)
     }))
     .sort((a, b) => b.validFrom.localeCompare(a.validFrom) || b.rate - a.rate || a.id - b.id)
 }

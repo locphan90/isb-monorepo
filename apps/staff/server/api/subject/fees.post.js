@@ -1,4 +1,4 @@
-// Lưu các giai đoạn học phí của một môn (thay toàn bộ arr_json). body: { domain, id, fees: [{ Fee, RetakeFee, ValidFrom, ValidThru }] }
+// Lưu các giai đoạn học phí của một môn (thay toàn bộ arr_json). body: { domain, id, fees: [{ Fee, RetakeFee, ValidFrom, ValidThru }] } (ngày 'YYYY-MM-DD')
 import { SUBJECT_MENU_KEY, SUBJECT_BUTTONS } from '~/data/schemas/subjectSchema'
 import { validateFeePeriods, normalizeFeePeriods } from '~/data/transformers/subjectTransformer'
 

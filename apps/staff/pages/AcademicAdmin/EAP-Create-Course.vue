@@ -54,27 +54,40 @@
       :showFooter="true"
     >
       <template #actions="{ item }">
-        <v-icon class="mr-2" v-show="item.iStatus < 16" @click="openAddEditDialog(item)">
-          mdi-pencil
-        </v-icon>
-        <v-icon
-          class="mr-2"
-          color="primary"
-          title="Add Students"
-          @click="addStudentsDialogRef.open(item)"
-        >
-          mdi-account-multiple-plus
-        </v-icon>
-        <!-- [ADDED] Promote course upward (hidden on EAP5, EFU5, GUP) -->
-        <v-icon
-          v-show="canPromote(item)"
-          class="mr-2"
-          color="success"
-          title="Promote to Next Level"
-          @click="promoteDialogRef.open(item)"
-        >
-          mdi-account-arrow-up
-        </v-icon>
+        <!-- [MODIFIED] Wrapped all action icons in Vuetify v-tooltip -->
+        <v-tooltip v-if="item.iStatus < 16" text="Edit Course" location="top">
+          <template #activator="{ props }">
+            <v-icon v-bind="props" class="mr-2" @click="openAddEditDialog(item)">
+              mdi-pencil
+            </v-icon>
+          </template>
+        </v-tooltip>
+
+        <v-tooltip text="Add Students" location="top">
+          <template #activator="{ props }">
+            <v-icon
+              v-bind="props"
+              class="mr-2"
+              color="primary"
+              @click="addStudentsDialogRef.open(item)"
+            >
+              mdi-account-multiple-plus
+            </v-icon>
+          </template>
+        </v-tooltip>
+
+        <v-tooltip v-if="canPromote(item)" text="Promote to Next Level" location="top">
+          <template #activator="{ props }">
+            <v-icon
+              v-bind="props"
+              class="mr-2"
+              color="success"
+              @click="promoteDialogRef.open(item)"
+            >
+              mdi-account-arrow-up
+            </v-icon>
+          </template>
+        </v-tooltip>
       </template>
 
       <template #child-actions="{ item, parent }">
@@ -82,7 +95,6 @@
     </GEN_NestedTable>
 
     <EAP_AddStudentsDialog ref="addStudentsDialogRef" @saved="onStudentsAddedToCourse" />
-    <!-- [ADDED] Promote dialog -->
     <EAP_PromoteCourseDialog
       ref="promoteDialogRef"
       :lecturer-options="lecturerOptions"
@@ -100,7 +112,7 @@
 import { resolveComponent } from 'vue'
 import { VAutocomplete, VSelect, VTextField } from 'vuetify/components'
 import EAP_AddStudentsDialog from '~/components/EAP_AddStudentsDialog.vue'
-import EAP_PromoteCourseDialog from '~/components/EAP_PromoteCourseDialog.vue' // [ADDED]
+import EAP_PromoteCourseDialog from '~/components/EAP_PromoteCourseDialog.vue'
 import {
   COURSE_FORM_SCHEMA,
   COURSE_SUBJECT_OPTIONS,
@@ -123,7 +135,7 @@ const tuitionRows = ref([])
 const arrObjCourse = ref([])
 const expanded = ref([])
 const addStudentsDialogRef = ref(null)
-const promoteDialogRef = ref(null) // [ADDED]
+const promoteDialogRef = ref(null)
 
 // Computed
 const domain = computed(() => user.value?.domain ?? user.value?.Domain ?? '')
@@ -186,7 +198,6 @@ function onStudentsAddedToCourse({ courseId, courseName, students }) {
   snackbar.trigger({ message: `Added ${mapped.length} student(s) to ${courseName} (demo only).`, color: 'success' })
 }
 
-// [ADDED] Stubbed with early return so demo clicks don't write to tbl_course yet
 async function onCoursePromoted({ coursePayload, students }) {
   return
   ui.view2Show.isBusy = true
@@ -352,7 +363,6 @@ function resetForm() {
   Object.assign(form, getInitialCourseForm())
 }
 
-// [ADDED] Hide promote icon on final levels (EAP5, EFU5, GUP)
 function canPromote(item) {
   const level = (item.course_name ?? '').split('-')[0] || ''
   return ['EAP1', 'EAP2', 'EAP3', 'EAP4', 'EFU1', 'EFU2', 'EFU3', 'EFU4'].includes(level)

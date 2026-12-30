@@ -1,10 +1,9 @@
 <template>
   <v-dialog v-model="isOpen" max-width="980" scrollable>
     <v-card>
-      <v-card-title class="d-flex align-center justify-space-between py-3 px-4">
-        <div>
-          <span class="text-h6">Add Students to {{ targetCourse?.course_name }}</span>
-        </div>
+      <!-- [MODIFIED] Added primary background and white text to card title; kept selected chip removed -->
+      <v-card-title class="d-flex align-center justify-space-between py-3 px-4 bg-primary text-white">
+        <span class="text-h6">Add Students to {{ targetCourse?.course_name }}</span>
       </v-card-title>
 
       <v-divider />
@@ -125,7 +124,6 @@
 </template>
 
 <script setup>
-// [MODIFIED] Call renamed composable defineIELTSequivalent()
 const {
   getLatestTest,
   hasRetake,
@@ -161,7 +159,6 @@ const enrichedStudents = computed(() =>
     .map((s) => {
       const latest = getLatestTest(s)
       const entry = s.obj_english.AtEntry
-      // [MODIFIED] Normalize to IELTS equivalent first, then map to EAP level
       const ieltsEq = toIeltsEquivalent(latest)
       const result = mapIeltsToEapLevel(ieltsEq)
       return {

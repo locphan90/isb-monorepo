@@ -1,7 +1,8 @@
 <template>
   <v-dialog v-model="isOpen" max-width="999" scrollable>
     <v-card>
-      <v-card-title class="d-flex align-center justify-space-between py-3 px-4">
+      <!-- [MODIFIED] Added primary background and white text to card title -->
+      <v-card-title class="d-flex align-center justify-space-between py-3 px-4 bg-primary text-white">
         <span class="text-h6">
           Promote {{ sourceCourse?.course_name }} → {{ nextLevel }}
         </span>

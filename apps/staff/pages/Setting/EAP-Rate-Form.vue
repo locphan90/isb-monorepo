@@ -1,7 +1,7 @@
 <!--
   Academic Admin > EAP-Rate (bản sao của Rate-Form.vue, sửa riêng cho EAP)
   Nhập Rate theo loại môn vào tbl_misc (cat = 'RATE'), domain = domain đang chọn của user.
-  Mỗi dòng là một giai đoạn (Valid From / Valid Thru dạng quý, vd 2026Q4). Cùng loại môn các giai đoạn được phép trùng hoặc chồng nhau
+  Mỗi dòng là một giai đoạn (Valid From / Valid Thru dạng ngày). Cùng loại môn các giai đoạn được phép trùng hoặc chồng nhau
   (kể cả trùng cả Valid From và Valid Thru): khi tạo khóa học sẽ chọn các Rate cần dùng trong số đang hiệu lực.
   Dữ liệu đi qua /api/rate (server kiểm tra quyền menu + nút save/delete và domain của user).
 -->
@@ -12,12 +12,12 @@
       <v-row>
         <v-col cols="12" md="3"><v-select v-model="form.subjectType" :items="RATE_SUBJECT_TYPES" label="Subject type" /></v-col>
         <v-col cols="12" md="3"><v-text-field v-model.number="form.rate" type="number" min="0" label="Rate" /></v-col>
-        <v-col cols="6" md="3"><v-select v-model="form.validFrom" :items="quarterOptions" label="Valid From" /></v-col>
-        <v-col cols="6" md="3"><v-select v-model="form.validThru" :items="thruOptions" label="Valid Thru" clearable /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="form.validFrom" type="date" label="Valid From" /></v-col>
+        <v-col cols="6" md="3"><v-text-field v-model="form.validThru" type="date" :min="form.validFrom || undefined" label="Valid Thru" clearable /></v-col>
       </v-row>
 
       <p class="hint">
-        Periods are quarters (e.g. 2026Q4). Valid Thru must be later than Valid From; leave it empty if there is no end yet.
+        Valid Thru must be later than Valid From; leave it empty if there is no end yet.
         Periods of the same subject type may overlap, even with the same Valid From and Valid Thru.
       </p>
 
@@ -100,7 +100,6 @@
 <script setup>
 import { EAP_RATE_MENU_KEY, RATE_BUTTONS, RATE_SUBJECT_TYPES, emptyRateForm } from '~/data/schemas/eapRateSchema'
 import { formatAmount, rateStatus } from '~/data/transformers/eapRateTransformer'
-import { buildQuarterOptions } from '~/data/transformers/subjectTransformer'
 
 definePageMeta({ title: 'EAP-Rate — Academic Admin' })
 
@@ -117,13 +116,6 @@ const saving = ref(false)
 
 // "Hôm nay" theo giờ Việt Nam, dạng YYYY-MM-DD
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
-
-// Quý để chọn: từ quý hiện tại, đủ 2 năm; Valid Thru chỉ cho chọn quý sau Valid From
-const quarterOptions = buildQuarterOptions(today)
-const thruOptions = computed(() => quarterOptions.filter((q) => !form.validFrom || q > form.validFrom))
-watch(() => form.validFrom, (from) => {
-  if (form.validThru && from && form.validThru <= from) form.validThru = ''
-})
 
 const clearForm = () => Object.assign(form, emptyRateForm())
 

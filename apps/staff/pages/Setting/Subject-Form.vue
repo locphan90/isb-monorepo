@@ -106,15 +106,15 @@
       <v-card class="native-fields">
         <v-card-title>Fees — {{ feeTarget?.subjCode }} · {{ feeTarget?.subjName }}</v-card-title>
         <v-card-text>
-          <p class="hint">Each period has its own fees. Periods are quarters (e.g. 2026Q4). Valid Thru must be later than Valid From and periods must not overlap; leave Valid Thru empty if there is no end yet.</p>
+          <p class="hint">Each period has its own fees. Valid Thru must be later than Valid From and periods must not overlap; leave Valid Thru empty if there is no end yet.</p>
           <p v-if="!feePeriods.length" class="hint">No periods yet. Click "Add period".</p>
 
           <v-row v-for="(p, i) in feePeriods" :key="i" align="center" class="fee-row">
             <v-col cols="6" md="2"><v-text-field v-model.number="p.Fee" type="number" min="0" label="Fee" /></v-col>
             <v-col cols="6" md="2"><v-text-field v-model.number="p.RetakeFee" type="number" min="0" label="Retake Fee" /></v-col>
-            <v-col cols="6" md="3"><v-select v-model="p.ValidFrom" :items="quarterItems(p.ValidFrom)" label="Valid From" /></v-col>
+            <v-col cols="6" md="3"><v-text-field v-model="p.ValidFrom" type="date" label="Valid From" /></v-col>
             <v-col cols="6" md="3">
-              <v-select v-model="p.ValidThru" :items="thruItems(p)" label="Valid Thru" clearable />
+              <v-text-field v-model="p.ValidThru" type="date" :min="p.ValidFrom || undefined" label="Valid Thru" clearable />
             </v-col>
             <v-col cols="12" md="2" class="fee-remove">
               <v-btn size="small" variant="text" color="error" @click="removePeriod(i)">Remove</v-btn>
@@ -153,7 +153,7 @@ import {
   SUBJECT_MENU_KEY, SUBJECT_BUTTONS, SUBJECT_TYPES, SUBJECT_STAGES, SUBJECT_MODULES, PROGRAMS_BY_DOMAIN,
   SUBJECT_CODE_MAX, SUBJECT_TEXT_MAX, emptySubjectForm, emptyFeePeriod,
 } from '~/data/schemas/subjectSchema'
-import { currentFeePeriod, formatAmount, toFeeForm, buildQuarterOptions } from '~/data/transformers/subjectTransformer'
+import { currentFeePeriod, formatAmount, toFeeForm } from '~/data/transformers/subjectTransformer'
 
 definePageMeta({ title: 'Subjects — Academic Admin' })
 
@@ -219,15 +219,6 @@ function openFees(s) {
   feePeriods.value = toFeeForm(s.fees)
   feeDialog.value = true
 }
-// Quý để chọn: từ quý hiện tại, đủ 2 năm; giữ thêm giá trị đã lưu (có thể là quý đã qua) để vẫn hiện đúng khi sửa
-const baseQuarters = buildQuarterOptions(today)
-const quarterItems = (current) =>
-  current && !baseQuarters.includes(current) ? [current, ...baseQuarters].sort() : baseQuarters
-// Valid Thru chỉ cho chọn quý sau Valid From
-const thruItems = (p) => quarterItems(p.ValidThru).filter((q) => !p.ValidFrom || q > p.ValidFrom)
-watch(feePeriods, (list) => {
-  list.forEach((p) => { if (p.ValidThru && p.ValidFrom && p.ValidThru <= p.ValidFrom) p.ValidThru = '' })
-}, { deep: true })
 const addPeriod = () => feePeriods.value.push(emptyFeePeriod())
 const removePeriod = (i) => feePeriods.value.splice(i, 1)
 

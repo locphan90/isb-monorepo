@@ -1,10 +1,10 @@
 // Hàm thuần cho Corporate Rate / License Fee: không đụng Vue / Supabase (dùng cả ở trình duyệt và server).
-// Cùng quy tắc với form Rate: quý YYYYQn, Valid Thru phải lớn hơn Valid From, các giai đoạn cùng Rate Type không chồng nhau.
+// Cùng quy tắc với form Rate: ngày YYYY-MM-DD, Valid Thru phải lớn hơn Valid From, các giai đoạn cùng Rate Type không chồng nhau.
 import { PERIOD_RATE_MAX_AMOUNT } from '../schemas/periodRateSchema.js'
-import { isQuarter, quarterOfDate } from './subjectTransformer.js'
+import { isDate, toFromDate, toThruDate } from './subjectTransformer.js'
 
 const str = (v) => String(v ?? '').trim()
-const END = '9999Q4' // ValidThru trống = kéo dài vô hạn
+const END = '9999-12-31' // ValidThru trống = kéo dài vô hạn
 
 // Kiểm tra form theo kind (một mục của PERIOD_RATE_KINDS), trả về chuỗi lỗi (rỗng nếu hợp lệ)
 export const validatePeriodRateForm = (kind, f) => {
@@ -13,8 +13,8 @@ export const validatePeriodRateForm = (kind, f) => {
   if (!Number.isFinite(rate) || rate < 0 || rate > PERIOD_RATE_MAX_AMOUNT) return 'Rate must be a number of 0 or more.'
   const from = str(f.validFrom)
   const thru = str(f.validThru)
-  if (!isQuarter(from)) return 'Please select Valid From.'
-  if (thru && !isQuarter(thru)) return 'Valid Thru is not a valid quarter.'
+  if (!isDate(from)) return 'Please enter a valid Valid From date.'
+  if (thru && !isDate(thru)) return 'Valid Thru is not a valid date.'
   if (thru && thru <= from) return 'Valid Thru must be later than Valid From.'
   return ''
 }
@@ -33,8 +33,8 @@ export const toPeriodRateRow = (r) => ({
   domain: r.objJson?.Domain || '',
   rateType: r.objJson?.RateType || '',
   rate: r.objJson?.Rate ?? null,
-  validFrom: r.objJson?.ValidFrom || '',
-  validThru: r.objJson?.ValidThru || '',
+  validFrom: toFromDate(r.objJson?.ValidFrom),
+  validThru: toThruDate(r.objJson?.ValidThru),
 })
 
 // Giai đoạn mới có chồng giai đoạn nào đã có (cùng Rate Type) không; trả về dòng bị chồng hoặc null
@@ -46,18 +46,17 @@ export const findPeriodRateOverlap = (rows, candidate) => {
   )
 }
 
-// Trạng thái so với quý chứa hôm nay (today = 'YYYY-MM-DD')
+// Trạng thái so với hôm nay (today = 'YYYY-MM-DD')
 export const periodRateStatus = (row, today) => {
-  const q = quarterOfDate(today)
-  if (row.validFrom > q) return 'Upcoming'
-  if (row.validThru && row.validThru < q) return 'Expired'
+  if (row.validFrom > today) return 'Upcoming'
+  if (row.validThru && row.validThru < today) return 'Expired'
   return 'Current'
 }
 
 export { formatAmount } from './subjectTransformer.js'
 
 const ERROR_MESSAGES = {
-  RATE_DUPLICATED: 'An entry for this rate type starting in this quarter already exists.',
+  RATE_DUPLICATED: 'An entry for this rate type starting on this date already exists.',
   RATE_OVERLAP: 'This period overlaps an existing entry of the same rate type.',
   RATE_NOT_FOUND: 'Entry not found. It may have been deleted. Please reload.',
   DOMAIN_NOT_ALLOWED: 'You do not have access to this domain.',

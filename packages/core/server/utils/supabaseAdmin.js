@@ -56,6 +56,7 @@ const RPC_ERROR_STATUS = {
   PREMBA_LOCKED: 409,
   COURSE_HAS_STUDENTS: 409,
   COURSE_LOCKED: 409,
+  STUDENT_GRADE_LOCKED: 409,
 }
 
 // Gọi RPC; lỗi nghiệp vụ trả về đúng mã (client dịch ra câu thông báo), lỗi khác chỉ log phía server

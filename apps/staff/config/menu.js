@@ -65,7 +65,15 @@ export const menuItems = [
   },
   // Giữ key cũ `registrar-student-list` (pages/Registrar/*, studentActions.js, quyền đã cấp và cấu hình hiển thị dữ liệu đều dùng key này).
   { key: 'registrar-student-list', label: 'Registrar', icon: 'mdiBookEducation', path: '/Registrar/Student-List', studentList: true },
-  { key: 'student-advisor', label: 'Student Advisor', icon: 'mdiAccountMultiple', path: '/StudentAdvisor/Student-List', studentList: true },
+  // Student List GIỮ key cũ `student-advisor` (quyền đã cấp, cấu hình hiển thị dữ liệu theo key này);
+  // menu cha là key mới `student-advisor-group`: cần tick lại ở User Manager / Access Menu.
+  {
+    key: 'student-advisor-group', label: 'Student Advisor', icon: 'mdiAccountMultiple', path: '/StudentAdvisor/Student-List',
+    children: [
+      { key: 'student-advisor', label: 'Student List', icon: 'mdiAccountMultiple', path: '/StudentAdvisor/Student-List', studentList: true },
+      { key: 'student-advisor-enrollment', label: 'Enrollment', icon: 'mdiAccountPlus', path: '/StudentAdvisor/Enrollment' },
+    ],
+  },
   // Giữ key cũ `accounting-student-list` để quyền menu / nút đã cấp và cấu hình hiển thị dữ liệu của Accounting không bị mất.
   { key: 'accounting-student-list', label: 'Accounting', icon: 'mdiCurrencyUsd', path: '/Accounting/Student-List', studentList: true },
   { key: 'hemis', label: 'HEMIS', icon: 'mdiFileAccount', path: '/' },
