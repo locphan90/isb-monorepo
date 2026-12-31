@@ -18,8 +18,8 @@ export const studentGrades = defineReport({
   },
   authorize: (event, params) => requireStudentAccess(event, params.menu_key, GRADES_ACTION),
 
-  // Điểm A1..A4 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
-  // CourseTotal = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô đều trống thì để trống).
+  // Điểm A1..A9 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
+  // CourseTotal = A1 + ... + A9 (ô trống tính 0; cả 4 ô đều trống thì để trống).
   // Khóa không còn trong tbl_course thì vẫn hiện dòng điểm, Course / Subject để trống.
   sql: `
     select
@@ -29,8 +29,12 @@ export const studentGrades = defineReport({
       n.a2                                                       as a2,
       n.a3                                                       as a3,
       n.a4                                                       as a4,
-      case when n.a1 is null and n.a2 is null and n.a3 is null and n.a4 is null then null
-           else coalesce(n.a1, 0) + coalesce(n.a2, 0) + coalesce(n.a3, 0) + coalesce(n.a4, 0)
+      n.a5                                                       as a5,
+      n.a6                                                       as a6,
+      n.a7                                                       as a7,
+      n.a8                                                       as a8,
+      case when n.a1 is null and n.a2 is null and n.a3 is null and n.a4 is null and n.a5 is null and n.a6 is null and n.a7 is null and n.a8 is null and n.a9 is null then null
+           else coalesce(n.a1, 0) + coalesce(n.a2, 0) + coalesce(n.a3, 0) + coalesce(n.a4, 0) + coalesce(n.a5, 0) + coalesce(n.a6, 0) + coalesce(n.a7, 0) + coalesce(n.a8, 0) + coalesce(n.a9, 0)
       end                                                        as course_total,
       coalesce(nullif(btrim(g.obj_json->>'Grade'), ''), '')      as grade
     from public.tbl_grade g
@@ -40,7 +44,12 @@ export const studentGrades = defineReport({
         case when btrim(g.obj_json->'objResult'->>'A1') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A1')::numeric end as a1,
         case when btrim(g.obj_json->'objResult'->>'A2') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A2')::numeric end as a2,
         case when btrim(g.obj_json->'objResult'->>'A3') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A3')::numeric end as a3,
-        case when btrim(g.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A4')::numeric end as a4
+        case when btrim(g.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A4')::numeric end as a4,
+        case when btrim(g.obj_json->'objResult'->>'A5') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A5')::numeric end as a5,
+        case when btrim(g.obj_json->'objResult'->>'A6') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A6')::numeric end as a6,
+        case when btrim(g.obj_json->'objResult'->>'A7') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A7')::numeric end as a7,
+        case when btrim(g.obj_json->'objResult'->>'A8') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A8')::numeric end as a8,
+        case when btrim(g.obj_json->'objResult'->>'A9') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A9')::numeric end as a9
     ) n
     where g.mssv = (:mssv)
       and upper(btrim(g.domain)) = upper(btrim(:student_domain))
@@ -55,6 +64,10 @@ export const studentGrades = defineReport({
     { key: 'a2',           label: 'A2',          type: 'number', align: 'center', weight: 0.9 },
     { key: 'a3',           label: 'A3',          type: 'number', align: 'center', weight: 0.9 },
     { key: 'a4',           label: 'A4',          type: 'number', align: 'center', weight: 0.9 },
+    { key: 'a5',           label: 'A5',          type: 'number', align: 'center', weight: 0.9 },
+    { key: 'a6',           label: 'A6',          type: 'number', align: 'center', weight: 0.9 },
+    { key: 'a7',           label: 'A7',          type: 'number', align: 'center', weight: 0.9 },
+    { key: 'a8',           label: 'A8',          type: 'number', align: 'center', weight: 0.9 },
     { key: 'course_total', label: 'CourseTotal', type: 'number', align: 'center', weight: 1.3 },
     { key: 'grade',        label: 'Grade',       align: 'center', weight: 0.9 },
   ],

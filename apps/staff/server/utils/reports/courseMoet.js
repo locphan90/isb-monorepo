@@ -2,7 +2,7 @@
 //   1) chỉ lấy sinh viên có tbl_student.obj_json.objProfile.MOET = 'MBA' (và cùng domain đang chọn);
 //   2) Total = điểm môn này * hệ số + điểm môn CÒN LẠI của cùng module * hệ số của môn đó.
 // Module khai ở form Subject (tbl_subject.obj_json.Module: HRM / FIN / MIS), mỗi module có 2 môn. Môn không thuộc module thì báo lỗi.
-// Điểm của một môn = A1 + A2 + A3 + A4 (như báo cáo Grades). Hệ số lấy từ cột coef của CHÍNH khóa đó (tbl_course.coef):
+// Điểm của một môn = A1 + ... + A9 (như báo cáo Grades). Hệ số lấy từ cột coef của CHÍNH khóa đó (tbl_course.coef):
 //   - môn này: khóa đang in;
 //   - môn còn lại: khóa MỚI NHẤT (id lớn nhất) của môn đó mà sinh viên CÓ ĐIỂM (khóa không có điểm xếp sau). Mã môn so khớp không phân biệt hoa thường.
 //     Không tính được thì để trống kết quả, Note nói rõ lý do: 'Not enrolled in <mã>' (không có dòng tbl_grade ở khóa nào của môn đó) hoặc 'No <mã> score' (có dòng nhưng không có điểm).
@@ -28,16 +28,21 @@ const isoDob = (v) => {
 }
 
 // Cột `total` của một dòng tbl_grade (alias g): chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống;
-// ô trống tính 0, cả 4 ô A1..A4 đều trống thì total = null (giống báo cáo Grades)
+// ô trống tính 0, cả 4 ô A1..A9 đều trống thì total = null (giống báo cáo Grades)
 const scoreJoin = (g, alias) => `
     cross join lateral (
-      select case when x.a1 is null and x.a2 is null and x.a3 is null and x.a4 is null then null
-                  else coalesce(x.a1, 0) + coalesce(x.a2, 0) + coalesce(x.a3, 0) + coalesce(x.a4, 0) end as total
+      select case when x.a1 is null and x.a2 is null and x.a3 is null and x.a4 is null and x.a5 is null and x.a6 is null and x.a7 is null and x.a8 is null and x.a9 is null then null
+                  else coalesce(x.a1, 0) + coalesce(x.a2, 0) + coalesce(x.a3, 0) + coalesce(x.a4, 0) + coalesce(x.a5, 0) + coalesce(x.a6, 0) + coalesce(x.a7, 0) + coalesce(x.a8, 0) + coalesce(x.a9, 0) end as total
       from (select
         case when btrim(${g}.obj_json->'objResult'->>'A1') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A1')::numeric end as a1,
         case when btrim(${g}.obj_json->'objResult'->>'A2') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A2')::numeric end as a2,
         case when btrim(${g}.obj_json->'objResult'->>'A3') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A3')::numeric end as a3,
-        case when btrim(${g}.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A4')::numeric end as a4
+        case when btrim(${g}.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A4')::numeric end as a4,
+        case when btrim(${g}.obj_json->'objResult'->>'A5') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A5')::numeric end as a5,
+        case when btrim(${g}.obj_json->'objResult'->>'A6') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A6')::numeric end as a6,
+        case when btrim(${g}.obj_json->'objResult'->>'A7') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A7')::numeric end as a7,
+        case when btrim(${g}.obj_json->'objResult'->>'A8') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A8')::numeric end as a8,
+        case when btrim(${g}.obj_json->'objResult'->>'A9') ~ '^-?\\d+(\\.\\d+)?$' then btrim(${g}.obj_json->'objResult'->>'A9')::numeric end as a9
       ) x
     ) ${alias}`
 

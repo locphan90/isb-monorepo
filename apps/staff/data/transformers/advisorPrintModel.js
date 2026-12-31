@@ -15,7 +15,7 @@ export const calcGrade = (mark) => {
 
 // Điểm môn = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô trống thì chưa có điểm) — giống báo cáo Grades
 export const totalScore = (objResult) => {
-  const values = ['A1', 'A2', 'A3', 'A4']
+  const values = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9']
     .map((k) => str(objResult?.[k]))
     .filter((v) => /^-?\d+(\.\d+)?$/.test(v))
     .map(Number)

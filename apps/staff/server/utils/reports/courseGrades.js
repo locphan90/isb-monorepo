@@ -1,5 +1,5 @@
 // Báo cáo "Bảng điểm của một khóa" (nút Grades ở Academic Admin > Create Course), mẫu ACADEMIC RECORD:
-// No | Student ID | Full Name | DOB | Total | Grade | Note. Total = A1 + A2 + A3 + A4; Note để trống; sắp theo tên (như List for exam).
+// No | Student ID | Full Name | DOB | Total | Grade | Note. Total = A1 + ... + A9; Note để trống; sắp theo tên (như List for exam).
 // Dòng cuối: nơi/ngày lập, Lecturer và tên giảng viên của khóa.
 // Nguồn: tbl_grade (dòng đang dùng, i_status = 1, đúng course_id) nối tbl_student theo mssv để lấy họ tên và ngày sinh.
 // Cấu trúc obj_json của tbl_grade: { Q, Grade, objResult: { A1, A2, A3, A4, Mdl, Coef, MonRetake } }.
@@ -27,8 +27,8 @@ export const courseGrades = defineReport({
   title: 'Course grades',
   params: { course_id: { type: 'int', required: true } },
 
-  // Điểm A1..A4 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
-  // CourseTotal = A1 + A2 + A3 + A4 (ô trống tính 0; cả 4 ô đều trống thì để trống).
+  // Điểm A1..A9 có thể là số hoặc chuỗi trong JSON: chỉ nhận giá trị đúng dạng số, giá trị lạ coi như trống (không làm hỏng cả báo cáo).
+  // CourseTotal = A1 + ... + A9 (ô trống tính 0; cả 4 ô đều trống thì để trống).
   // Sinh viên không còn trong tbl_student (hoặc đã xóa mềm) vẫn hiện, tên và ngày sinh để trống; chỉ lấy điểm và hồ sơ đúng domain đang chọn.
   // KHÔNG viết chú thích (-- hoặc /* */) trong chuỗi SQL bên dưới: hàm run_report_query từ chối (REPORT_SQL_REJECTED).
   sql: `
@@ -37,8 +37,8 @@ export const courseGrades = defineReport({
       coalesce(nullif(btrim(s.obj_json->'objProfile'->>'FullName'), ''),
                nullif(btrim(s.obj_json->>'FullName'), ''), '')   as full_name,
       s.obj_json->'objProfile'->>'DOB'                           as dob,
-      case when n.a1 is null and n.a2 is null and n.a3 is null and n.a4 is null then null
-           else coalesce(n.a1, 0) + coalesce(n.a2, 0) + coalesce(n.a3, 0) + coalesce(n.a4, 0)
+      case when n.a1 is null and n.a2 is null and n.a3 is null and n.a4 is null and n.a5 is null and n.a6 is null and n.a7 is null and n.a8 is null and n.a9 is null then null
+           else coalesce(n.a1, 0) + coalesce(n.a2, 0) + coalesce(n.a3, 0) + coalesce(n.a4, 0) + coalesce(n.a5, 0) + coalesce(n.a6, 0) + coalesce(n.a7, 0) + coalesce(n.a8, 0) + coalesce(n.a9, 0)
       end                                                        as course_total,
       coalesce(nullif(btrim(g.obj_json->>'Grade'), ''), '')      as grade,
       ''                                                         as note
@@ -50,7 +50,12 @@ export const courseGrades = defineReport({
         case when btrim(g.obj_json->'objResult'->>'A1') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A1')::numeric end as a1,
         case when btrim(g.obj_json->'objResult'->>'A2') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A2')::numeric end as a2,
         case when btrim(g.obj_json->'objResult'->>'A3') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A3')::numeric end as a3,
-        case when btrim(g.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A4')::numeric end as a4
+        case when btrim(g.obj_json->'objResult'->>'A4') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A4')::numeric end as a4,
+        case when btrim(g.obj_json->'objResult'->>'A5') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A5')::numeric end as a5,
+        case when btrim(g.obj_json->'objResult'->>'A6') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A6')::numeric end as a6,
+        case when btrim(g.obj_json->'objResult'->>'A7') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A7')::numeric end as a7,
+        case when btrim(g.obj_json->'objResult'->>'A8') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A8')::numeric end as a8,
+        case when btrim(g.obj_json->'objResult'->>'A9') ~ '^-?\\d+(\\.\\d+)?$' then btrim(g.obj_json->'objResult'->>'A9')::numeric end as a9
     ) n
     where g.course_id = (:course_id)::bigint
       and coalesce(g.i_status, 1) = 1

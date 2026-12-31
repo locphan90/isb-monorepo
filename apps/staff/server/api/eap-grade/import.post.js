@@ -1,4 +1,4 @@
-// TẠM (demo dữ liệu cũ EAP): import điểm từ file Score Report. Body multipart: file (.xlsx).
+// TẠM (demo dữ liệu cũ EAP): import điểm từ file "EAP Score reports". Body multipart: file (.xlsx).
 // Quyền: menu Admission > Import Grade và user phải có domain EAP.
 import { readEapScoreReport } from '../../utils/eapGradeReader'
 
@@ -12,11 +12,8 @@ export default defineEventHandler(async (event) => {
   if (file.data.length > 2 * 1024 * 1024) throw createError({ statusCode: 413, statusMessage: 'FILE_TOO_LARGE' })
 
   const sheet = await readEapScoreReport(file.data)
-  const result = await rpcOrThrow(event, 'import_eap_grades', {
-    p_course_name: sheet.courseName,
-    p_subject: sheet.subject,
-    p_rows: sheet.rows,
-    p_user: email,
-  })
-  return { ...result, total: sheet.rows.length + sheet.skipped.length, skipped: [...sheet.skipped, ...result.skipped] }
+  const result = sheet.classes.length
+    ? await rpcOrThrow(event, 'import_eap_grade_file', { p_classes: sheet.classes, p_user: email })
+    : { classes: [], skipped: [], notInStudentList: [] }
+  return { ...result, skipped: [...sheet.skipped, ...result.skipped], warnings: sheet.warnings }
 })
