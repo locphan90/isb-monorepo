@@ -27,7 +27,7 @@
                 <th class="col-no">No.</th>
                 <th class="col-left">Course</th>
                 <th class="col-left">Subject</th>
-                <th v-for="c in SCORE_COLUMNS" :key="c.key">{{ c.label }}</th>
+                <th v-for="c in scoreColumns" :key="c.key">{{ c.label }}</th>
                 <th>Grade</th>
               </tr>
             </thead>
@@ -36,7 +36,7 @@
                 <td class="col-no">{{ i + 1 }}</td>
                 <td class="col-left course-name">{{ g.courseName }}</td>
                 <td class="col-left">{{ g.subject }}</td>
-                <td v-for="c in SCORE_COLUMNS" :key="c.key" :class="{ total: c.key === 'total' }">{{ formatScore(g[c.key]) }}</td>
+                <td v-for="c in scoreColumns" :key="c.key" :class="{ total: c.key === 'total' }">{{ formatScore(g[c.key]) }}</td>
                 <td class="grade">{{ g.grade }}</td>
               </tr>
             </tbody>
@@ -54,6 +54,10 @@ import { formatScore, SCORE_COLUMNS } from '~/data/transformers/studentGradesTra
 definePageMeta({ layout: 'student', title: 'Grades' })
 
 const { loading, loaded, student, grades, load } = useStudentGrades()
+// Cột A5..A8 chỉ hiện khi có dòng điểm dùng tới (EAP)
+const scoreColumns = computed(() =>
+  SCORE_COLUMNS.filter((c) => !c.optional || (grades.value || []).some((g) => g[c.key] !== null && g[c.key] !== undefined))
+)
 onMounted(load)
 </script>
 

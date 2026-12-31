@@ -27,13 +27,14 @@ export const buildGradeRows = (gradeRows, courses) => {
   const rows = (gradeRows || []).map((g) => {
     const c = byId.get(Number(g.course_id))
     const r = g.obj_json?.objResult || {}
-    const [a1, a2, a3, a4] = [r.A1, r.A2, r.A3, r.A4].map(toScore)
+    const all = [r.A1, r.A2, r.A3, r.A4, r.A5, r.A6, r.A7, r.A8, r.A9].map(toScore)
+    const [a1, a2, a3, a4, a5, a6, a7, a8] = all
     return {
       id: g.id,
       courseName: String(c?.course_name ?? '').trim(),
       subject: String(c?.subject ?? '').trim(),
-      a1, a2, a3, a4,
-      total: courseTotal([a1, a2, a3, a4]),
+      a1, a2, a3, a4, a5, a6, a7, a8,
+      total: courseTotal(all),
       grade: String(g.obj_json?.Grade ?? '').trim(),
       _start: c?.start_date ? String(c.start_date) : null,
     }

@@ -12,5 +12,9 @@ export const SCORE_COLUMNS = [
   { key: 'a2', label: 'A2' },
   { key: 'a3', label: 'A3' },
   { key: 'a4', label: 'A4' },
+  { key: 'a5', label: 'A5', optional: true },
+  { key: 'a6', label: 'A6', optional: true },
+  { key: 'a7', label: 'A7', optional: true },
+  { key: 'a8', label: 'A8', optional: true },
   { key: 'total', label: 'CourseTotal' },
 ]
